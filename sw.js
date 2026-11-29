@@ -1,5 +1,5 @@
 /* 里程本离线缓存：页面只有几个静态文件，整包缓存即可 */
-var CACHE = 'lichengben-v2';
+var CACHE = 'lichengben-v3';
 var FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {

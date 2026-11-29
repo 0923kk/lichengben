@@ -43,6 +43,10 @@ input,select,textarea,button{font-family:inherit;color:var(--txt)}
 .hidden{display:none!important}
 .wrap{max-width:560px;margin:0 auto;padding:0 16px}
 
+/* iOS 27 起，主屏 App 顶部有一条系统级模糊带（状态栏下方约 30–35pt）。
+   Safari 不受影响，只有 standalone 会糊；把首屏内容整体下移，躲开这条带。 */
+body.standalone{padding-top:calc(env(safe-area-inset-top) + 34px)}
+
 /* 头部 */
 .head{padding:14px 2px 16px}
 .hname{display:flex;align-items:baseline;gap:8px;min-width:0}
@@ -1226,9 +1230,13 @@ select:focus{outline:none}
   }
 
   /* ---------------- 启动 ---------------- */
-  function initPwaTip() {
-    var isStandalone = window.navigator.standalone === true ||
+  function isStandaloneMode() {
+    return window.navigator.standalone === true ||
       (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  }
+
+  function initPwaTip() {
+    var isStandalone = isStandaloneMode();
     if (isStandalone) return;
     if (localStorage.getItem('lichengben.tip.dismissed') === '1') return;
     var tip = $('pwaTip');
@@ -1240,6 +1248,7 @@ select:focus{outline:none}
   }
 
   function init() {
+    if (isStandaloneMode()) document.body.classList.add('standalone');
     bind();
     initPwaTip();
     renderHead();
