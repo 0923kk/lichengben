@@ -32,7 +32,7 @@ body{
   background:var(--bg);color:var(--txt);
   font:16px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif;
   /* iOS 27 主屏 App 顶部有系统级软模糊带（状态栏下方约 35pt），把内容整体让开 */
-  padding:calc(env(safe-area-inset-top) + 26px) 0 calc(58px + env(safe-area-inset-bottom));
+  padding:calc(env(safe-area-inset-top) + 16px) 0 calc(58px + env(safe-area-inset-bottom));
   overscroll-behavior-y:none;
   -webkit-font-smoothing:antialiased;
   -moz-osx-font-smoothing:grayscale;
@@ -569,7 +569,7 @@ select:focus{outline:none}
     var v = getVehicle();
     $('vehName').textContent = v.plate || v.model;
     $('vehModel').textContent = v.plate ? (v.model + (v.displacement ? '（' + buildSpec(v.displacement) + '）' : '')) : '';
-    $('vehSpec').textContent = (v.driver || '') + ' · v6';
+    $('vehSpec').textContent = v.driver || '';
     $('vehSpec').style.display = v.driver ? '' : 'none';
   }
 
@@ -769,7 +769,7 @@ select:focus{outline:none}
     var list = decorate(getAll());
     $('hName').textContent = v.plate || v.model;
     $('hModel').textContent = v.plate ? (v.model + (v.displacement ? '（' + buildSpec(v.displacement) + '）' : '')) : '';
-    $('hSpec').textContent = (v.driver || '') + ' · v6';
+    $('hSpec').textContent = v.driver || '';
     $('hSpec').style.display = v.driver ? '' : 'none';
     $('hCount').textContent = '共 ' + list.length + ' 条';
     $('hEmpty').classList.toggle('hidden', list.length > 0);
