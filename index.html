@@ -1,0 +1,1249 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>里程本</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="里程本">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#f3f4f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1211" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{
+  --bg:#f3f4f3; --card:#fff; --ctrl:#eceeed; --line:#e7eaea;
+  --txt:#171a1d; --txt2:#5d6570; --dim:#98a0a9; --faint:#b3b9c0;
+  --accent:#0a9f62; --accent-weak:rgba(10,159,98,.10); --danger:#d33f3f;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0e1211; --card:#171d1b; --ctrl:#212926; --line:#242c29;
+    --txt:#edf1ef; --txt2:#a7b1ad; --dim:#7c8682; --faint:#5d6663;
+    --accent:#3ddc97; --accent-weak:rgba(61,220,151,.12); --danger:#ff6b6b;
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg);color:var(--txt);
+  font:16px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif;
+  padding:env(safe-area-inset-top) 0 calc(58px + env(safe-area-inset-bottom));
+  overscroll-behavior-y:none;
+}
+input,select,textarea,button{font-family:inherit;color:var(--txt)}
+.hidden{display:none!important}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px}
+
+/* 头部 */
+.head{padding:14px 2px 16px}
+.hname{display:flex;align-items:center;gap:8px}
+.hn{font-size:23px;font-weight:600;letter-spacing:.3px}
+.edit{font-size:13px;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:1px 7px;background:none}
+.hmeta{margin-top:5px;font-size:15px;color:var(--txt2)}
+
+/* 卡片 */
+.card{background:var(--card);border-radius:14px;overflow:hidden;margin-bottom:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;border-bottom:1px solid var(--line);min-height:48px}
+.row:last-child{border-bottom:none}
+.label{font-size:15px;color:var(--txt2);flex:0 0 auto}
+.block{padding:12px 16px;border-bottom:1px solid var(--line)}
+.block:last-child{border-bottom:none}
+
+/* 输入 */
+input[type=date]{
+  -webkit-appearance:none;appearance:none;border:none;background:none;
+  text-align:right;font-size:15px;color:var(--txt);padding:0;flex:1;
+}
+input[type=date]::-webkit-calendar-picker-indicator{display:none}
+.reading-box{display:flex;align-items:baseline;justify-content:flex-end;gap:8px;margin-top:2px}
+#rReading{
+  width:100%;border:none;background:none;text-align:right;padding:0;
+  font-size:34px;font-weight:600;letter-spacing:-.3px;font-variant-numeric:tabular-nums;
+  min-width:0;
+}
+.unit{font-size:14px;color:var(--dim);flex:0 0 auto}
+.pv{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:12px 16px;background:var(--accent-weak)}
+.pv-l{font-size:14px;color:var(--txt2)}
+.pv-n{font-size:19px;font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums}
+.pv-n.bad{color:var(--danger);font-size:14px;font-weight:400}
+
+.toggle-row .switch{position:relative;width:48px;height:29px;flex:0 0 auto}
+.switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0}
+.switch span{position:absolute;inset:0;background:var(--ctrl);border-radius:15px;transition:.18s}
+.switch span::after{content:"";position:absolute;width:25px;height:25px;border-radius:50%;background:#fff;top:2px;left:2px;transition:.18s;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.switch input:checked + span{background:var(--accent)}
+.switch input:checked + span::after{transform:translateX(19px)}
+
+.fin{display:flex;align-items:baseline;gap:6px}
+.fin input{border:none;background:none;text-align:right;font-size:18px;font-weight:600;width:110px;padding:0;font-variant-numeric:tabular-nums}
+.fin .fu{font-size:13px;color:var(--dim)}
+
+.loc{display:flex;gap:8px;flex:1;justify-content:flex-end}
+select{
+  -webkit-appearance:none;appearance:none;border:none;background:var(--ctrl);
+  border-radius:8px;padding:7px 10px;font-size:14px;max-width:52%;
+}
+select:focus{outline:none}
+
+.note{width:100%;border:none;background:none;font-size:15px;padding:0}
+.toll{width:100px;border:none;background:none;text-align:right;font-size:17px;font-weight:600;padding:0}
+
+/* 按钮 */
+.btn{
+  display:block;width:100%;border:none;border-radius:14px;background:var(--accent);
+  color:#fff;font-size:17px;font-weight:600;height:50px;margin-top:14px;
+}
+.btn.update{background:var(--ctrl);color:var(--txt2)}
+.btn.ghost{background:var(--ctrl);color:var(--txt);font-size:15px;height:44px;font-weight:500}
+.del-link{display:block;text-align:center;color:var(--danger);font-size:14px;padding:14px 0 2px;background:none;border:none;width:100%}
+.foot{font-size:12px;color:var(--faint);text-align:center;line-height:1.7;padding:16px 10px 0}
+.pwa-tip{display:flex;align-items:center;gap:10px;background:var(--accent-weak);color:var(--txt2);font-size:13px;line-height:1.5;border-radius:12px;padding:10px 14px;margin:0 0 12px}
+.pwa-tip b{color:var(--txt);font-weight:600}
+.pwa-tip button{margin-left:auto;border:none;background:none;color:var(--dim);font-size:13px;flex:0 0 auto}
+
+/* 历史 */
+.sec-head{display:flex;align-items:flex-end;justify-content:space-between;padding:0 2px 4px}
+.sec-title{font-size:17px;font-weight:600}
+.sec-spec{font-size:13px;color:var(--txt2);display:block;margin-top:2px}
+.sec-count{font-size:13px;color:var(--dim)}
+.mstat-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px;color:var(--dim);margin:18px 2px 8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--card);border-radius:14px;padding:14px 15px}
+.t-num{font-size:23px;font-weight:600;font-variant-numeric:tabular-nums}
+.t-unit{font-size:12px;font-weight:400;color:var(--dim);margin-left:3px}
+.t-lbl{font-size:13px;color:var(--txt2);margin-top:1px}
+.msep{font-size:13px;color:var(--dim);margin:22px 4px 8px}
+.list{display:block}
+.item{
+  background:var(--card);border-radius:14px;padding:13px 16px;margin-bottom:10px;
+  display:flex;justify-content:space-between;gap:12px;
+  -webkit-touch-callout:none;user-select:none;-webkit-user-select:none;
+}
+.item:active{background:var(--ctrl)}
+.it-l{min-width:0;flex:1}
+.it-date{font-size:15px;font-weight:600}
+.it-route{font-size:14px;color:var(--txt2);margin-top:1px}
+.it-sub{font-size:13px;color:var(--dim);margin-top:2px}
+.it-r{text-align:right;flex:0 0 auto}
+.it-km{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
+.it-l100{font-size:12px;color:var(--dim);margin-top:1px}
+.it-odo{font-size:12px;color:var(--faint);margin-top:3px}
+.empty{text-align:center;padding:56px 16px}
+.em-t{font-size:16px;color:var(--txt2)}
+.em-s{font-size:13px;color:var(--dim);margin-top:6px}
+.tip{font-size:12px;color:var(--dim);line-height:1.7;padding:10px 4px}
+.actions{display:flex;gap:10px;margin-top:6px}
+.actions .btn{margin-top:0}
+
+/* 月度 */
+.hero{background:var(--card);border-radius:16px;padding:18px;margin-bottom:6px}
+.hero-model{font-size:19px;font-weight:600}
+.hero-spec{font-size:13px;color:var(--txt2);margin-top:3px}
+.hero-meta{font-size:12px;color:var(--dim);margin-top:4px}
+.hero-nums{display:flex;gap:12px;margin-top:16px}
+.hr{flex:1;min-width:0}
+.hr-num{font-size:21px;font-weight:600;font-variant-numeric:tabular-nums}
+.hr-u{font-size:11px;font-weight:400;color:var(--dim);margin-left:2px}
+.hr-l{font-size:12px;color:var(--txt2);margin-top:1px}
+.mrow{
+  background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:10px;
+  display:flex;justify-content:space-between;align-items:center;gap:12px;
+}
+.mrow:active{background:var(--ctrl)}
+.mr-l{min-width:0}
+.mr-m{font-size:16px;font-weight:600}
+.mr-s{font-size:12px;color:var(--dim);margin-top:2px}
+.mr-r{text-align:right;flex:0 0 auto}
+.mr-km{font-size:20px;font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums}
+.mr-kmu{font-size:11px;color:var(--dim);margin-left:2px}
+.mr-c{font-size:12px;color:var(--txt2);margin-top:2px}
+
+/* 明细 */
+.back{display:inline-flex;align-items:center;gap:4px;font-size:16px;color:var(--txt2);background:none;border:none;padding:12px 0}
+.dt-title{font-size:26px;font-weight:600;padding:2px 2px 14px}
+.dt-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:11px 16px}
+.dt-row + .dt-row{border-top:1px solid var(--line)}
+.dt-l{font-size:14px;color:var(--txt2)}
+.dt-l small{display:block;font-size:11px;color:var(--dim)}
+.dt-v{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.dt-v small{font-size:11px;font-weight:400;color:var(--dim);margin-left:3px}
+.dt-big{font-size:25px;color:var(--accent)}
+.dt-card-h{font-size:12px;color:var(--dim);padding:12px 16px 0;background:var(--card)}
+.dt-card{background:var(--card);border-radius:14px;overflow:hidden;margin-bottom:12px}
+.dt-formula{font-size:11px;color:var(--dim);padding:0 16px 14px;background:var(--card)}
+
+/* 底部 tab */
+.tabbar{
+  position:fixed;left:0;right:0;bottom:0;z-index:30;
+  display:flex;background:var(--card);border-top:1px solid var(--line);
+  height:calc(58px + env(safe-area-inset-bottom));
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.tab{flex:1;border:none;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--dim);font-size:11px}
+.tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6}
+.tab.on{color:var(--accent)}
+
+/* 弹层 */
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:40;display:flex;align-items:flex-end}
+.sheet{width:100%;background:var(--card);border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 4px;font-size:17px}
+.sheet .row{border-bottom:1px solid var(--line);padding:12px 0}
+.sheet input{border:none;background:none;text-align:right;font-size:16px;flex:1;min-width:0}
+.sheet-btns{display:flex;gap:10px;margin-top:16px}
+.sheet-btns .btn{margin-top:0}
+.imp{width:100%;height:150px;border-radius:12px;border:1px solid var(--line);background:var(--ctrl);padding:10px;font-size:13px;line-height:1.5;-webkit-user-select:text;user-select:text}
+.imp-tip{font-size:12px;color:var(--dim);line-height:1.6;margin:8px 0 0}
+
+/* 图片预览 */
+.imgwrap{position:fixed;inset:0;background:rgba(0,0,0,.86);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px}
+.imgwrap img{max-width:100%;max-height:78vh;border-radius:10px}
+.imgwrap .h{color:#fff;font-size:13px;text-align:center;line-height:1.6}
+.imgwrap button{background:rgba(255,255,255,.14);border:none;color:#fff;font-size:15px;padding:9px 18px;border-radius:10px}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(0,0,0,.78);color:#fff;font-size:14px;padding:9px 16px;border-radius:10px;z-index:60;opacity:0;transition:.2s;pointer-events:none}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<!-- 记录 -->
+<section class="page" id="pgRecord">
+  <div class="wrap">
+    <header class="head">
+      <div class="hname"><span class="hn" id="vehName">我的车</span><button class="edit" id="btnVeh">改</button></div>
+      <div class="hmeta" id="vehSpec"></div>
+    </header>
+
+    <div class="pwa-tip hidden" id="pwaTip"><span>在 Safari 点「分享」→<b>添加到主屏幕</b>，以后就像 App 一样全屏打开。</span><button id="pwaTipX">知道了</button></div>
+
+    <div class="card">
+      <div class="row"><span class="label">日期</span><input type="date" id="rDate"></div>
+      <div class="block">
+        <span class="label">仪表总里程</span>
+        <div class="reading-box"><input id="rReading" inputmode="decimal" placeholder="0" autocomplete="off"><span class="unit">km</span></div>
+      </div>
+      <div class="pv"><span class="pv-l" id="pvL">填上仪表总里程，自动算当天跑了多少</span><span class="pv-n" id="pvN"></span></div>
+    </div>
+
+    <div class="card">
+      <div class="row toggle-row"><span class="label">今天加油了</span><label class="switch"><input type="checkbox" id="fuelOn"><span></span></label></div>
+      <div id="fuelBody" class="hidden">
+        <div class="row"><span class="label">加油升数</span><div class="fin"><input id="rLiters" inputmode="decimal" placeholder="如 42.5"><span class="fu">L</span></div></div>
+        <div class="row"><span class="label">加油金额</span><div class="fin"><input id="rAmount" inputmode="decimal" placeholder="如 320"><span class="fu">元</span></div></div>
+      </div>
+      <div class="row toggle-row"><span class="label">今天充电了</span><label class="switch"><input type="checkbox" id="chargeOn"><span></span></label></div>
+      <div id="chargeBody" class="hidden">
+        <div class="row"><span class="label">充电度数</span><div class="fin"><input id="rKwh" inputmode="decimal" placeholder="如 35.6"><span class="fu">kWh</span></div></div>
+        <div class="row"><span class="label">充电金额</span><div class="fin"><input id="rChargeCost" inputmode="decimal" placeholder="如 45"><span class="fu">元</span></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row"><span class="label">出发地</span><div class="loc"><select id="fromCity"></select><select id="fromArea"></select></div></div>
+      <div class="row"><span class="label">到达地</span><div class="loc"><select id="toCity"></select><select id="toArea"></select></div></div>
+      <div class="row"><span class="label">用车人</span><select id="rUser"></select></div>
+      <div class="row hidden" id="otherRow"><span class="label">姓名</span><input id="rOther" placeholder="填用车人姓名" maxlength="12" style="flex:1;text-align:right;border:none;background:none;font-size:16px;padding:0"></div>
+    </div>
+
+    <div class="card">
+      <div class="row"><span class="label">高速通行费</span><div class="fin"><input id="rToll" inputmode="decimal" placeholder="可留空"><span class="fu">元</span></div></div>
+      <div class="row"><span class="label">备注</span><input class="note" id="rNote" placeholder="可选" maxlength="40"></div>
+    </div>
+
+    <button class="btn" id="btnSave">保存记录</button>
+    <button class="del-link hidden" id="btnDel">删除这天的记录</button>
+    <div class="foot">数据只存在这台手机里，不上传任何地方。换手机前记得在「历史」里导出备份。</div>
+  </div>
+</section>
+
+<!-- 历史 -->
+<section class="page hidden" id="pgHistory">
+  <div class="wrap">
+    <header class="head">
+      <div class="hname"><span class="hn" id="hName"></span></div>
+      <div class="hmeta" id="hSpec"></div>
+    </header>
+    <div class="mstat-row"><span id="hMonth"></span><span id="hCount"></span></div>
+    <div class="grid">
+      <div class="tile"><div class="t-num" id="stKm">0<span class="t-unit">km</span></div><div class="t-lbl">里程</div></div>
+      <div class="tile"><div class="t-num" id="stFuel">0<span class="t-unit">元</span></div><div class="t-lbl">油费</div></div>
+      <div class="tile"><div class="t-num" id="stToll">0<span class="t-unit">元</span></div><div class="t-lbl">通行费</div></div>
+      <div class="tile"><div class="t-num" id="stL100">—<span class="t-unit">L/100</span></div><div class="t-lbl">百公里油耗</div></div>
+    </div>
+    <div class="empty hidden" id="hEmpty"><div class="em-t">还没有记录</div><div class="em-s">回到「记录」页，填一次今天的仪表总里程就行</div></div>
+    <div class="list" id="hList"></div>
+    <div class="tip" id="hTip">长按任意一条可删除。删掉中间的记录，前后两条的里程差会变，历史数据也会跟着重算。</div>
+    <div class="actions">
+      <button class="btn ghost" id="btnExport">导出备份</button>
+      <button class="btn ghost" id="btnImport">从备份恢复</button>
+    </div>
+    <div class="foot">建议每季度导出一次备份，存到备忘录或文件 App 里。</div>
+  </div>
+</section>
+
+<!-- 月度 -->
+<section class="page hidden" id="pgMonthly">
+  <div class="wrap">
+    <div class="hero">
+      <div class="hero-model" id="mName"></div>
+      <div class="hero-spec" id="mSpec"></div>
+      <div class="hero-meta" id="mMeta"></div>
+      <div class="hero-nums">
+        <div class="hr"><div class="hr-num" id="mFuel">0<span class="hr-u">元</span></div><div class="hr-l">累计加油</div></div>
+        <div class="hr"><div class="hr-num" id="mCharge">0<span class="hr-u">元</span></div><div class="hr-l">累计充电</div></div>
+        <div class="hr"><div class="hr-num" id="mToll">0<span class="hr-u">元</span></div><div class="hr-l">累计通行费</div></div>
+      </div>
+    </div>
+    <div class="msep" id="mSep">按月</div>
+    <div class="empty hidden" id="mEmpty"><div class="em-t">还没有记录</div><div class="em-s">记满一天就能看到月度统计</div></div>
+    <div class="list" id="mList"></div>
+    <div class="tip">点任意一个月进明细，可保存成图片。月度油耗 = 当月加油升数 ÷ 当月里程 × 100；跨月那箱油会算进加油的当月，月末加满更准。</div>
+  </div>
+</section>
+
+<!-- 月度明细 -->
+<section class="page hidden" id="pgDetail">
+  <div class="wrap">
+    <button class="back" id="btnBack">‹ 月度</button>
+    <div class="dt-title" id="dtTitle"></div>
+    <div class="card">
+      <div class="dt-row"><span class="dt-l">上月截止里程<small id="dtSd"></small></span><span class="dt-v" id="dtSr"></span></div>
+      <div class="dt-row"><span class="dt-l">本月截止里程<small id="dtEd"></small></span><span class="dt-v" id="dtEr"></span></div>
+      <div class="dt-row"><span class="dt-l">本月总行驶里程</span><span class="dt-v dt-big" id="dtKm"></span></div>
+    </div>
+    <div class="dt-card">
+      <div class="dt-card-h">费用</div>
+      <div class="dt-row"><span class="dt-l">加油费用<small id="dtFuelSub"></small></span><span class="dt-v" id="dtFuel"></span></div>
+      <div class="dt-row hidden" id="dtChargeRow"><span class="dt-l">充电费用<small id="dtChargeSub"></small></span><span class="dt-v" id="dtCharge"></span></div>
+      <div class="dt-row"><span class="dt-l">高速通行费</span><span class="dt-v" id="dtToll"></span></div>
+    </div>
+    <div class="dt-card">
+      <div class="dt-card-h">百公里油耗</div>
+      <div class="dt-row"><span class="dt-l">本月油耗</span><span class="dt-v dt-big" id="dtL100"></span></div>
+      <div class="dt-formula" id="dtFormula"></div>
+    </div>
+    <button class="btn" id="btnPoster">保存成图片</button>
+    <div class="foot" id="dtFoot"></div>
+    <canvas id="poster" class="hidden"></canvas>
+  </div>
+</section>
+
+<!-- 底部 tab -->
+<nav class="tabbar" id="tabbar">
+  <button class="tab on" data-tab="record">
+    <svg viewBox="0 0 24 24"><path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15l4-4"/><circle cx="12" cy="15" r="1.4"/></svg>
+    <span>记录</span>
+  </button>
+  <button class="tab" data-tab="history">
+    <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+    <span>历史</span>
+  </button>
+  <button class="tab" data-tab="monthly">
+    <svg viewBox="0 0 24 24"><path d="M5 19V9M12 19V5M19 19v-7"/></svg>
+    <span>月度</span>
+  </button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var K_REC = 'lichengben.records.v1';
+  var K_VEH = 'lichengben.vehicle.v1';
+
+  var USER_LIST = ['刘勇', '周洲', '刘小兵', '张文选', '刘江龙', '李大武', '李景田', '靳小东'];
+  var OTHER_LABEL = '其他人（手填）';
+
+  var REGIONS = [
+    ['兰州市', ['城关区', '七里河区', '西固区', '安宁区', '红古区', '永登县', '皋兰县', '榆中县', '兰州新区']],
+    ['定西市', ['安定区', '通渭县', '陇西县', '渭源县', '临洮县', '漳县', '岷县']],
+    ['白银市', ['会宁县', '白银区', '平川区', '靖远县', '景泰县']],
+    ['武威市', ['民勤县', '凉州区', '古浪县', '天祝县']],
+    ['嘉峪关市', ['嘉峪关市']],
+    ['金昌市', ['金川区', '永昌县']],
+    ['天水市', ['秦州区', '麦积区', '清水县', '秦安县', '甘谷县', '武山县', '张家川县']],
+    ['张掖市', ['甘州区', '肃南县', '民乐县', '临泽县', '高台县', '山丹县']],
+    ['平凉市', ['崆峒区', '泾川县', '灵台县', '崇信县', '庄浪县', '静宁县', '华亭市']],
+    ['酒泉市', ['肃州区', '金塔县', '瓜州县', '肃北县', '阿克塞县', '玉门市', '敦煌市']],
+    ['庆阳市', ['西峰区', '庆城县', '环县', '华池县', '合水县', '正宁县', '宁县', '镇原县']],
+    ['陇南市', ['武都区', '成县', '文县', '宕昌县', '康县', '西和县', '礼县', '徽县', '两当县']],
+    ['临夏州', ['临夏市', '临夏县', '康乐县', '永靖县', '广河县', '和政县', '东乡县', '积石山县']],
+    ['甘南州', ['合作市', '临潭县', '卓尼县', '舟曲县', '迭部县', '玛曲县', '碌曲县', '夏河县']]
+  ];
+
+  function $(id) { return document.getElementById(id) }
+  function pad2(n) { return (n < 10 ? '0' : '') + n }
+  function fmtDate(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) }
+  function todayStr() { return fmtDate(new Date()) }
+  function toNum(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n }
+  function money(v) { return String(Math.round(toNum(v) * 100) / 100) }
+  function km(v) {
+    if (v === null || v === undefined || isNaN(v)) return '—';
+    return String(Math.round(v * 10) / 10);
+  }
+  function l100(v) {
+    if (v === null || v === undefined || isNaN(v)) return '—';
+    return String(Math.round(v * 10) / 10);
+  }
+  function dayDiff(a, b) { return Math.round((new Date(a + 'T00:00:00') - new Date(b + 'T00:00:00')) / 86400000) }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] }) }
+  function buildSpec(disp) {
+    var s = String(disp).trim();
+    if (!s) return '';
+    if (/T|t|L|l/.test(s)) return s.toUpperCase();
+    return s + 'L';
+  }
+  function monthTitle(m) { return String(m).slice(0, 4) + ' 年 ' + Number(String(m).slice(5, 7)) + ' 月' }
+  function shortLoc(t) {
+    if (!t) return '';
+    var p = String(t).split('·');
+    if (p.length >= 3) p = p.slice(p.length - 2);
+    return p.join('·');
+  }
+  function areaName(t) {
+    if (!t) return '';
+    var p = String(t).split('·');
+    return p[p.length - 1];
+  }
+  function locSplit(t) {
+    var p = String(t || '').split('·');
+    if (p.length >= 3) p = p.slice(-2);
+    if (p.length < 2) return null;
+    var ci = -1;
+    for (var i = 0; i < REGIONS.length; i++) if (REGIONS[i][0] === p[0]) { ci = i; break }
+    if (ci < 0) return null;
+    var ai = REGIONS[ci][1].indexOf(p[1]);
+    return [ci, ai < 0 ? 0 : ai];
+  }
+
+  /* ---------------- 存储 ---------------- */
+  function getAll() {
+    var list;
+    try { list = JSON.parse(localStorage.getItem(K_REC) || '[]') } catch (e) { list = [] }
+    if (!Array.isArray(list)) list = [];
+    return list.filter(function (r) { return r && r.date && !isNaN(parseFloat(r.reading)) })
+      .map(normalize)
+      .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0 });
+  }
+  function saveAll(list) { localStorage.setItem(K_REC, JSON.stringify(list)) }
+  function normalize(r) {
+    return {
+      date: String(r.date).slice(0, 10),
+      reading: toNum(r.reading),
+      note: r.note || '',
+      from: shortLoc(r.from),
+      to: shortLoc(r.to),
+      user: r.user || '',
+      liters: toNum(r.liters),
+      amount: toNum(r.amount),
+      kwh: toNum(r.kwh),
+      chargeCost: toNum(r.chargeCost),
+      toll: toNum(r.toll)
+    };
+  }
+  function upsert(rec) {
+    var list = getAll();
+    var i = list.findIndex(function (r) { return r.date === rec.date });
+    if (i >= 0) list[i] = rec; else list.push(rec);
+    saveAll(list);
+  }
+  function removeByDate(date) {
+    saveAll(getAll().filter(function (r) { return r.date !== date }));
+  }
+  function getVehicle() {
+    var v = {};
+    try { v = JSON.parse(localStorage.getItem(K_VEH) || '{}') } catch (e) { v = {} }
+    return {
+      model: v.model || '坦克400',
+      plate: v.plate || '甘AF18162',
+      displacement: v.displacement || '2.0T',
+      driver: v.driver || '康凯'
+    };
+  }
+  function setVehicle(v) { localStorage.setItem(K_VEH, JSON.stringify(v)) }
+
+  function decorate(list) {
+    var asc = list.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0 });
+    var out = [];
+    var lastFuel = null, lastCharge = null;
+    for (var i = 0; i < asc.length; i++) {
+      var cur = asc[i];
+      var kmv = i > 0 ? cur.reading - asc[i - 1].reading : null;
+      var lt100 = null, kw100 = null;
+      if (cur.liters > 0) {
+        if (lastFuel !== null && cur.reading - lastFuel > 0) lt100 = 100 * cur.liters / (cur.reading - lastFuel);
+        lastFuel = cur.reading;
+      }
+      if (cur.kwh > 0) {
+        if (lastCharge !== null && cur.reading - lastCharge > 0) kw100 = 100 * cur.kwh / (cur.reading - lastCharge);
+        lastCharge = cur.reading;
+      }
+      out.push({
+        date: cur.date, reading: cur.reading, note: cur.note, from: cur.from, to: cur.to,
+        user: cur.user, liters: cur.liters, amount: cur.amount, kwh: cur.kwh,
+        chargeCost: cur.chargeCost, toll: cur.toll,
+        km: kmv, lt100: lt100, kw100: kw100
+      });
+    }
+    return out.reverse();
+  }
+
+  function monthSummary(list) {
+    var map = {}, order = [];
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i], m = r.date.slice(0, 7);
+      if (!map[m]) { map[m] = { month: m, km: 0, liters: 0, amount: 0, kwh: 0, chargeCost: 0, toll: 0, days: 0 }; order.push(m) }
+      var o = map[m];
+      o.days++;
+      if (typeof r.km === 'number' && r.km > 0) o.km += r.km;
+      o.liters += r.liters; o.amount += r.amount; o.kwh += r.kwh; o.chargeCost += r.chargeCost; o.toll += r.toll;
+    }
+    order.sort(function (a, b) { return a < b ? 1 : a > b ? -1 : 0 });
+    return order.map(function (m) {
+      var o = map[m];
+      o.l100 = (o.km > 0 && o.liters > 0) ? 100 * o.liters / o.km : null;
+      o.cost = o.amount + o.chargeCost + o.toll;
+      return o;
+    });
+  }
+
+  function monthDetail(month) {
+    var list = getAll();
+    var startDate = month + '-01';
+    var before = list.filter(function (r) { return r.date < startDate });
+    var startRec = before.length ? before[0] : null;
+    var inside = list.filter(function (r) { return r.date.slice(0, 7) === month });
+    var endRec = inside.length ? inside[0] : null;
+    var startReading = startRec ? startRec.reading : null;
+    var endReading = endRec ? endRec.reading : null;
+    var kmv = null;
+    if (startReading !== null && endReading !== null) kmv = endReading - startReading;
+    else if (inside.length >= 2) kmv = inside[0].reading - inside[inside.length - 1].reading;
+    var liters = 0, fuelCost = 0, kwh = 0, chargeCost = 0, toll = 0;
+    for (var i = 0; i < inside.length; i++) {
+      liters += inside[i].liters; fuelCost += inside[i].amount;
+      kwh += inside[i].kwh; chargeCost += inside[i].chargeCost; toll += inside[i].toll;
+    }
+    return {
+      month: month, days: inside.length,
+      startDate: startRec ? startRec.date : '', startReading: startReading,
+      endDate: endRec ? endRec.date : '', endReading: endReading,
+      km: kmv, liters: liters, fuelCost: fuelCost, kwh: kwh, chargeCost: chargeCost, toll: toll,
+      l100: (kmv !== null && kmv > 0 && liters > 0) ? 100 * liters / kmv : null,
+      kwh100: (kmv !== null && kmv > 0 && kwh > 0) ? 100 * kwh / kmv : null
+    };
+  }
+
+  function prevRecord(date) {
+    var list = getAll();
+    for (var i = 0; i < list.length; i++) if (list[i].date < date) return list[i];
+    return null;
+  }
+
+  /* ---------------- toast ---------------- */
+  var toastTimer = null;
+  function toast(msg) {
+    var el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show') }, 1800);
+  }
+
+  /* ---------------- 头部 ---------------- */
+  function renderHead() {
+    var v = getVehicle();
+    $('vehName').textContent = v.plate ? v.plate + '\u2003\u2002' + v.model + (v.displacement ? '（' + buildSpec(v.displacement) + '）' : '') : v.model;
+    $('vehSpec').textContent = v.driver || '';
+    $('vehSpec').style.display = v.driver ? '' : 'none';
+  }
+
+  /* ---------------- 地区 / 用车人选择 ---------------- */
+  function fillCities(sel) {
+    sel.innerHTML = '';
+    REGIONS.forEach(function (row, i) {
+      var o = document.createElement('option');
+      o.value = i; o.textContent = row[0];
+      sel.appendChild(o);
+    });
+  }
+  function fillAreas(citySel, areaSel, keep) {
+    var ci = Number(citySel.value) || 0;
+    areaSel.innerHTML = '';
+    REGIONS[ci][1].forEach(function (name, i) {
+      var o = document.createElement('option');
+      o.value = i; o.textContent = name;
+      areaSel.appendChild(o);
+    });
+    areaSel.value = keep ? String(keep) : '0';
+  }
+  function setupLoc(cityId, areaId) {
+    var c = $(cityId), a = $(areaId);
+    fillCities(c);
+    fillAreas(c, a);
+    c.addEventListener('change', function () { fillAreas(c, a) });
+  }
+  function setLoc(prefix, text) {
+    var idx = locSplit(text) || [0, 0];
+    var c = $(prefix + 'City'), a = $(prefix + 'Area');
+    c.value = String(idx[0]);
+    fillAreas(c, a, idx[1]);
+  }
+  function getLoc(prefix) {
+    var ci = Number($(prefix + 'City').value) || 0;
+    var ai = Number($(prefix + 'Area').value) || 0;
+    return REGIONS[ci][0] + '·' + (REGIONS[ci][1][ai] || REGIONS[ci][1][0]);
+  }
+
+  var otherIndex = USER_LIST.length;
+  function setupUsers() {
+    var sel = $('rUser');
+    sel.innerHTML = '';
+    USER_LIST.forEach(function (n, i) {
+      var o = document.createElement('option');
+      o.value = i; o.textContent = n;
+      sel.appendChild(o);
+    });
+    var o = document.createElement('option');
+    o.value = otherIndex; o.textContent = OTHER_LABEL;
+    sel.appendChild(o);
+    sel.addEventListener('change', function () {
+      $('otherRow').classList.toggle('hidden', Number(sel.value) !== otherIndex);
+    });
+  }
+  function setUser(name) {
+    var sel = $('rUser');
+    var idx = USER_LIST.indexOf(name);
+    if (name && idx < 0) {
+      var o = document.createElement('option');
+      o.value = 'x-' + name; o.textContent = name;
+      sel.appendChild(o);
+      sel.value = o.value;
+      $('otherRow').classList.add('hidden');
+      $('rOther').value = name;
+      return;
+    }
+    sel.value = String(idx >= 0 ? idx : 0);
+    $('otherRow').classList.add('hidden');
+    $('rOther').value = '';
+  }
+  function getUser() {
+    var sel = $('rUser');
+    var val = String(sel.value);
+    if (val.indexOf('x-') === 0) return val.slice(2);
+    var i = Number(val);
+    if (i === otherIndex) return $('rOther').value.trim();
+    return USER_LIST[i] || USER_LIST[0];
+  }
+
+  /* ---------------- 记录页 ---------------- */
+  var curDate = todayStr();
+  var measureCtx = document.createElement('canvas').getContext('2d');
+
+  function fitReading() {
+    var el = $('rReading');
+    var box = el.parentNode;
+    var avail = box.clientWidth - 44;
+    var fs = 34;
+    if (avail <= 0) return;
+    while (fs > 18) {
+      measureCtx.font = '600 ' + fs + 'px -apple-system,"PingFang SC",sans-serif';
+      if (measureCtx.measureText(el.value || '0').width <= avail) break;
+      fs -= 1;
+    }
+    el.style.fontSize = fs + 'px';
+  }
+
+  function updatePreview() {
+    var val = toNum($('rReading').value);
+    var pvL = $('pvL'), pvN = $('pvN');
+    pvN.classList.remove('bad');
+    if (!val) {
+      pvL.textContent = '填上仪表总里程，自动算当天跑了多少';
+      pvN.textContent = '';
+      return;
+    }
+    var prev = prevRecord(curDate);
+    if (!prev) {
+      pvL.textContent = '这是第一条记录';
+      pvN.textContent = '';
+      return;
+    }
+    var kmv = val - prev.reading;
+    if (kmv < 0) {
+      pvL.textContent = '读数比上次（' + prev.reading + ' km）小，存之前会再问一次';
+      pvN.textContent = '—';
+      pvN.classList.add('bad');
+    } else {
+      pvL.textContent = '当日行驶';
+      pvN.textContent = '+' + km(kmv) + ' km';
+    }
+  }
+
+  function fillRecord(date) {
+    curDate = date;
+    var list = getAll();
+    var rec = list.find(function (r) { return r.date === date });
+    $('rDate').value = date;
+    $('rReading').value = rec ? String(rec.reading) : '';
+    $('rLiters').value = rec && rec.liters ? String(rec.liters) : '';
+    $('rAmount').value = rec && rec.amount ? String(rec.amount) : '';
+    $('rKwh').value = rec && rec.kwh ? String(rec.kwh) : '';
+    $('rChargeCost').value = rec && rec.chargeCost ? String(rec.chargeCost) : '';
+    $('fuelOn').checked = !!(rec && rec.liters > 0);
+    $('chargeOn').checked = !!(rec && rec.kwh > 0);
+    $('fuelBody').classList.toggle('hidden', !$('fuelOn').checked);
+    $('chargeBody').classList.toggle('hidden', !$('chargeOn').checked);
+    setLoc('from', rec ? rec.from : '');
+    setLoc('to', rec ? rec.to : '');
+    setUser(rec ? rec.user : '');
+    $('rToll').value = rec && rec.toll ? String(rec.toll) : '';
+    $('rNote').value = rec ? rec.note || '' : '';
+    $('btnSave').textContent = rec ? '更新这天的记录' : '保存记录';
+    $('btnSave').classList.toggle('update', !!rec);
+    $('btnDel').classList.toggle('hidden', !rec);
+    fitReading();
+    updatePreview();
+  }
+
+  function saveRecord() {
+    var date = $('rDate').value || todayStr();
+    if (!date || date > todayStr()) { toast('日期不能选未来'); return }
+    var reading = toNum($('rReading').value);
+    if (!reading) { toast('先填仪表总里程'); $('rReading').focus(); return }
+    var prev = prevRecord(date);
+    if (prev && reading < prev.reading) {
+      if (!confirm('这次读数 ' + reading + ' km 比上一次（' + prev.date + ' 的 ' + prev.reading + ' km）小。\n\n可能是漏记或换表。确定保存？')) return;
+    }
+    var fuelOn = $('fuelOn').checked;
+    var liters = fuelOn ? toNum($('rLiters').value) : 0;
+    if (fuelOn && liters <= 0) { toast('填一下加油升数'); return }
+    var chargeOn = $('chargeOn').checked;
+    var kwh = chargeOn ? toNum($('rKwh').value) : 0;
+    if (chargeOn && kwh <= 0) { toast('填一下充电度数'); return }
+    var user = getUser();
+    if (!user) { toast('填一下用车人姓名'); return }
+
+    upsert({
+      date: date,
+      reading: reading,
+      liters: liters,
+      amount: fuelOn ? toNum($('rAmount').value) : 0,
+      kwh: kwh,
+      chargeCost: chargeOn ? toNum($('rChargeCost').value) : 0,
+      from: getLoc('from'),
+      to: getLoc('to'),
+      user: user,
+      toll: toNum($('rToll').value),
+      note: $('rNote').value.trim()
+    });
+    fillRecord(date);
+    toast('已保存');
+  }
+
+  function delRecord() {
+    if (!confirm('删除 ' + curDate + ' 这条记录？删掉后前后两条的里程差会重算。')) return;
+    removeByDate(curDate);
+    fillRecord(curDate);
+    toast('已删除');
+  }
+
+  /* ---------------- 历史 ---------------- */
+  function renderHistory() {
+    var v = getVehicle();
+    var list = decorate(getAll());
+    $('hName').textContent = v.plate ? v.plate + '\u2003\u2002' + v.model + (v.displacement ? '（' + buildSpec(v.displacement) + '）' : '') : v.model;
+    $('hSpec').textContent = v.driver || '';
+    $('hSpec').style.display = v.driver ? '' : 'none';
+    $('hCount').textContent = '共 ' + list.length + ' 条';
+    $('hEmpty').classList.toggle('hidden', list.length > 0);
+    $('hList').style.display = list.length ? '' : 'none';
+    $('hTip').style.display = list.length ? '' : 'none';
+
+    var prefix = list.length ? list[0].date.slice(0, 7) : todayStr().slice(0, 7);
+    var sum = monthSummary(list).find(function (m) { return m.month === prefix }) || { km: 0, amount: 0, toll: 0, l100: null };
+    $('hMonth').textContent = monthTitle(prefix) + '合计';
+    $('stKm').innerHTML = km(sum.km) + '<span class="t-unit">km</span>';
+    $('stFuel').innerHTML = money(sum.amount) + '<span class="t-unit">元</span>';
+    $('stToll').innerHTML = money(sum.toll) + '<span class="t-unit">元</span>';
+    $('stL100').innerHTML = (sum.l100 === null ? '—' : l100(sum.l100)) + '<span class="t-unit">L/100</span>';
+
+    var prevMonth = '';
+    var html = '';
+    list.forEach(function (r) {
+      var m = r.date.slice(0, 7);
+      if (m !== prevMonth) {
+        html += '<div class="msep">' + esc(monthTitle(m)) + '</div>';
+        prevMonth = m;
+      }
+      var route = (r.from && r.to) ? areaName(r.from) + ' → ' + areaName(r.to) : '';
+      var subs = [];
+      if (r.user) subs.push('用车人 ' + esc(r.user));
+      if (r.liters > 0) subs.push('加油 ' + km(r.liters) + ' L' + (r.amount > 0 ? ' · ' + money(r.amount) + ' 元' : ''));
+      if (r.kwh > 0) subs.push('充电 ' + km(r.kwh) + ' kWh' + (r.chargeCost > 0 ? ' · ' + money(r.chargeCost) + ' 元' : ''));
+      if (r.toll > 0) subs.push('通行费 ' + money(r.toll) + ' 元');
+      if (r.note) subs.push(esc(r.note));
+      html += '<div class="item" data-date="' + r.date + '">' +
+        '<div class="it-l"><div class="it-date">' + r.date + '</div>' +
+        (route ? '<div class="it-route">' + esc(route) + '</div>' : '') +
+        (subs.length ? '<div class="it-sub">' + subs.join(' · ') + '</div>' : '') +
+        '</div>' +
+        '<div class="it-r"><div class="it-km">' + (r.km === null ? '首条' : km(r.km) + ' km') + '</div>' +
+        (r.lt100 !== null ? '<div class="it-l100">' + l100(r.lt100) + ' L/100km</div>' : '') +
+        '<div class="it-odo">总里程 ' + r.reading + '</div></div></div>';
+    });
+    $('hList').innerHTML = html;
+  }
+
+  /* ---------------- 月度 ---------------- */
+  function renderMonthly() {
+    var v = getVehicle();
+    $('mName').textContent = v.plate ? v.plate + '\u2003\u2002' + v.model : v.model;
+    $('mSpec').textContent = (v.displacement ? buildSpec(v.displacement) + ' · ' : '') + (v.driver || '');
+    var list = getAll();
+    var sums = monthSummary(decorate(list));
+    var fuel = 0, charge = 0, toll = 0;
+    sums.forEach(function (s) { fuel += s.amount; charge += s.chargeCost; toll += s.toll });
+    var totalKm = list.length > 1 ? list[0].reading - list[list.length - 1].reading : (sums[0] ? sums[0].km : 0);
+    $('mMeta').textContent = sums.length + ' 个月 · ' + (list.length ? list[0].reading + ' km' : '0 km') + ' · 累计行驶 ' + km(totalKm) + ' km';
+    $('mFuel').innerHTML = money(fuel) + '<span class="hr-u">元</span>';
+    $('mCharge').innerHTML = money(charge) + '<span class="hr-u">元</span>';
+    $('mToll').innerHTML = money(toll) + '<span class="hr-u">元</span>';
+    $('mEmpty').classList.toggle('hidden', sums.length > 0);
+    $('mList').style.display = sums.length ? '' : 'none';
+    $('mSep').style.display = sums.length ? '' : 'none';
+
+    var html = '';
+    sums.forEach(function (s) {
+      html += '<div class="mrow" data-month="' + s.month + '">' +
+        '<div class="mr-l"><div class="mr-m">' + esc(monthTitle(s.month)) + '</div>' +
+        '<div class="mr-s">' + s.days + ' 天 · 油费 ' + money(s.amount) + ' 元' +
+        (s.toll > 0 ? ' · 通行费 ' + money(s.toll) + ' 元' : '') + '</div></div>' +
+        '<div class="mr-r"><div class="mr-km">' + (s.km > 0 ? km(s.km) : '—') + '<span class="mr-kmu">km</span></div>' +
+        '<div class="mr-c">' + (s.l100 ? l100(s.l100) + ' L/100km' : '暂无油耗') + '</div></div></div>';
+    });
+    $('mList').innerHTML = html;
+  }
+
+  /* ---------------- 明细 ---------------- */
+  var curMonth = '';
+
+  function detailData(month) {
+    var d = monthDetail(month);
+    var v = getVehicle();
+    return {
+      month: month,
+      monthLabel: monthTitle(month),
+      modelText: v.plate ? v.plate + '\u2003\u2002' + v.model + (v.displacement ? '（' + buildSpec(v.displacement) + '）' : '') : v.model,
+      specLine: v.driver || '',
+      days: d.days,
+      km: {
+        startDate: d.startDate || '无记录',
+        startReading: d.startReading === null ? '—' : String(d.startReading),
+        endDate: d.endDate || '无记录',
+        endReading: d.endReading === null ? '—' : String(d.endReading),
+        total: d.km === null ? '—' : km(d.km)
+      },
+      cost: {
+        fuel: money(d.fuelCost),
+        charge: money(d.chargeCost),
+        toll: money(d.toll),
+        liters: d.liters > 0 ? km(d.liters) : '0',
+        kwh: d.kwh > 0 ? km(d.kwh) : '0',
+        hasFuel: d.fuelCost > 0,
+        hasCharge: d.chargeCost > 0,
+        hasToll: d.toll > 0
+      },
+      fuel: {
+        l100: d.l100 ? l100(d.l100) : '—',
+        liters: d.liters > 0 ? km(d.liters) : '0',
+        formula: (d.l100 && d.km > 0) ? km(d.liters) + ' L ÷ ' + km(d.km) + ' km × 100' : ''
+      }
+    };
+  }
+
+  function renderDetail(month) {
+    curMonth = month;
+    var d = detailData(month);
+    $('dtTitle').textContent = d.monthLabel;
+    $('dtSd').textContent = d.km.startDate;
+    $('dtSr').innerHTML = d.km.startReading + (d.km.startReading === '—' ? '' : '<small>km</small>');
+    $('dtEd').textContent = d.km.endDate;
+    $('dtEr').innerHTML = d.km.endReading + (d.km.endReading === '—' ? '' : '<small>km</small>');
+    $('dtKm').innerHTML = d.km.total + (d.km.total === '—' ? '' : '<small>km</small>');
+    $('dtFuelSub').textContent = d.cost.hasFuel ? d.cost.liters + ' L' : '本月没有加油记录';
+    $('dtFuel').innerHTML = d.cost.fuel + '<small>元</small>';
+    $('dtChargeRow').classList.toggle('hidden', !d.cost.hasCharge);
+    $('dtChargeSub').textContent = d.cost.hasCharge ? '共充 ' + d.cost.kwh + ' kWh' : '';
+    $('dtCharge').innerHTML = d.cost.charge + '<small>元</small>';
+    $('dtToll').innerHTML = d.cost.toll + '<small>元</small>';
+    $('dtL100').innerHTML = d.fuel.l100 + (d.fuel.l100 === '—' ? '' : '<small>L/100km</small>');
+    $('dtFormula').textContent = d.fuel.formula ? ('本月用油 ' + d.fuel.liters + ' L：' + d.fuel.formula) : '本月缺里程或没有加油，算不出来';
+    $('dtFoot').textContent = d.days + ' 条记录 · 于 ' + todayStr() + ' 导出';
+  }
+
+  /* ---------------- 出图（照搬小程序的版式） ---------------- */
+  function posterLayout(d) {
+    var rows = [];
+    rows.push({
+      label: '加油费用', value: d.cost.fuel, unit: '元',
+      sub: d.cost.hasFuel ? (d.cost.liters + ' L') : '本月没有加油记录'
+    });
+    if (d.cost.hasCharge) rows.push({ label: '充电费用', value: d.cost.charge, unit: '元', sub: '共充 ' + d.cost.kwh + ' kWh' });
+    rows.push({ label: '高速通行费', value: d.cost.toll, unit: '元', sub: '' });
+    var cursor = 92;
+    rows.forEach(function (r) { r.y = cursor; cursor += r.sub ? 76 : 52 });
+    var feeH = rows[rows.length - 1].y + 42;
+    var kmY = 204, kmH = 346;
+    var feeY = kmY + kmH + 20;
+    var oilY = feeY + feeH + 20, oilH = 190;
+    var footerY = oilY + oilH + 44;
+    return { rows: rows, kmY: kmY, kmH: kmH, feeY: feeY, feeH: feeH, oilY: oilY, oilH: oilH, footerY: footerY, H: footerY + 22 };
+  }
+
+  function drawPoster(ctx, W, H, L, d) {
+    var F = '-apple-system,"PingFang SC","Helvetica Neue",Arial,sans-serif';
+    var P = 48, right = W - P;
+    var CARD = '#f4f6f5', MAIN = '#171a1d', SUB = '#5d6570', DIM = '#98a0a9', ACCENT = '#0a9f62';
+    function font(size, weight) { return (weight || 'normal') + ' ' + size + 'px ' + F }
+    function txt(str, x, y, size, color, weight, align) {
+      ctx.font = font(size, weight);
+      ctx.fillStyle = color;
+      ctx.textAlign = align || 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(String(str), x, y);
+    }
+    function roundCard(x, y, w, h) {
+      var r = 24;
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.arcTo(x + w, y, x + w, y + r, r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+      ctx.lineTo(x + r, y + h);
+      ctx.arcTo(x, y + h, x, y + h - r, r);
+      ctx.lineTo(x, y + r);
+      ctx.arcTo(x, y, x + r, y, r);
+      ctx.closePath();
+      ctx.fillStyle = CARD;
+      ctx.fill();
+    }
+    function valueRight(value, unit, y, size, weight, color, unitColor) {
+      var inner = right - 32;
+      var uw = 0;
+      if (unit) { ctx.font = font(22, 'normal'); uw = ctx.measureText(unit).width + 10 }
+      txt(value, inner - uw, y, size, color, weight, 'right');
+      if (unit) txt(unit, inner, y, 22, unitColor || DIM, 'normal', 'right');
+    }
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    txt(d.monthLabel, P, 84, 42, MAIN, 'bold');
+    txt(d.modelText, P, 126, 26, SUB, 'normal');
+    if (d.specLine) txt(d.specLine, P, 158, 23, DIM, 'normal');
+
+    ctx.strokeStyle = '#e7eaea';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(P, 184);
+    ctx.lineTo(right, 184);
+    ctx.stroke();
+
+    var y1 = L.kmY;
+    roundCard(P, y1, right - P, L.kmH);
+    txt('里程', P + 32, y1 + 48, 24, DIM, 'normal');
+    txt('上月截止里程', P + 32, y1 + 96, 26, SUB, 'normal');
+    valueRight(d.km.startReading, d.km.startReading === '—' ? '' : 'km', y1 + 96, 32, 'bold', MAIN);
+    txt(d.km.startDate, P + 32, y1 + 124, 21, DIM, 'normal');
+    txt('本月截止里程', P + 32, y1 + 172, 26, SUB, 'normal');
+    valueRight(d.km.endReading, d.km.endReading === '—' ? '' : 'km', y1 + 172, 32, 'bold', MAIN);
+    txt(d.km.endDate, P + 32, y1 + 200, 21, DIM, 'normal');
+    txt('本月总行驶里程', P + 32, y1 + 250, 26, SUB, 'normal');
+    valueRight(d.km.total, d.km.total === '—' ? '' : 'km', y1 + 316, 56, 'bold', ACCENT);
+
+    var y2 = L.feeY;
+    roundCard(P, y2, right - P, L.feeH);
+    txt('费用', P + 32, y2 + 48, 24, DIM, 'normal');
+    L.rows.forEach(function (r) {
+      var ry = y2 + r.y;
+      txt(r.label, P + 32, ry, 26, SUB, 'normal');
+      valueRight(r.value, r.unit, ry, 30, 'bold', MAIN);
+      if (r.sub) txt(r.sub, P + 32, ry + 28, 21, DIM, 'normal');
+    });
+
+    var y3 = L.oilY;
+    roundCard(P, y3, right - P, L.oilH);
+    txt('百公里油耗', P + 32, y3 + 48, 24, DIM, 'normal');
+    valueRight(d.fuel.l100, 'L/100km', y3 + 112, 56, 'bold', ACCENT);
+    txt(d.fuel.formula ? ('本月用油 ' + d.fuel.liters + ' L：' + d.fuel.formula) : '本月缺里程或没有加油，算不出来', P + 32, y3 + 150, 21, DIM, 'normal');
+
+    txt('于 ' + todayStr() + ' 导出', P, L.footerY, 20, '#b3b9c0', 'normal');
+  }
+
+  function makePoster(cb) {
+    var d = detailData(curMonth);
+    var L = posterLayout(d);
+    var W = 750, H = L.H, dpr = 2;
+    var cv = $('poster');
+    cv.width = W * dpr;
+    cv.height = H * dpr;
+    cv.style.width = W + 'px';
+    cv.style.height = H + 'px';
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawPoster(ctx, W, H, L, d);
+    if (cv.toBlob) cv.toBlob(cb, 'image/png');
+    else cb(null);
+  }
+
+  function showImage(blob) {
+    var url = URL.createObjectURL(blob);
+    var wrap = document.createElement('div');
+    wrap.className = 'imgwrap';
+    wrap.innerHTML = '<div class="h">长按图片 → 存储到相簿<br>（点下面按钮也能存到「文件」App）</div>' +
+      '<img alt="月度明细" src="' + url + '">' +
+      '<button type="button" id="iwClose">关闭</button>';
+    document.body.appendChild(wrap);
+    wrap.querySelector('#iwClose').addEventListener('click', function () {
+      URL.revokeObjectURL(url);
+      wrap.remove();
+    });
+    wrap.querySelector('img').addEventListener('click', function () {});
+  }
+
+  function savePoster() {
+    if (!curMonth) return;
+    makePoster(function (blob) {
+      if (!blob) { toast('图片生成失败，再试一次'); return }
+      var name = '里程本-' + curMonth + '.png';
+      var file = new File([blob], name, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: '里程本 ' + curMonth }).catch(function () { showImage(blob) });
+      } else {
+        showImage(blob);
+      }
+    });
+  }
+
+  /* ---------------- 备份 ---------------- */
+  function backupPayload() {
+    return {
+      app: 'lichengben',
+      v: 3,
+      exportedAt: new Date().toISOString(),
+      vehicle: getVehicle(),
+      records: getAll().map(function (r) {
+        return {
+          date: r.date, reading: r.reading, note: r.note, from: r.from, to: r.to,
+          user: r.user, liters: r.liters, amount: r.amount, kwh: r.kwh,
+          chargeCost: r.chargeCost, toll: r.toll
+        };
+      })
+    };
+  }
+
+  function doExport() {
+    var text = JSON.stringify(backupPayload());
+    var blob = new Blob([text], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '里程本备份-' + todayStr() + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href) }, 3000);
+    toast('已导出 ' + backupPayload().records.length + ' 条记录');
+  }
+
+  function openImport() {
+    var wrap = document.createElement('div');
+    wrap.className = 'mask';
+    wrap.innerHTML = '<div class="sheet"><h3>从备份恢复</h3>' +
+      '<div class="imp-tip">粘贴备份内容（小程序「导出备份」复制的那段也能直接用）。</div>' +
+      '<textarea class="imp" placeholder="把备份 JSON 贴在这里"></textarea>' +
+      '<div class="imp-tip">恢复会覆盖这台设备上现有的记录，建议先导出一份。</div>' +
+      '<div class="sheet-btns"><button class="btn ghost" id="impCancel">取消</button><button class="btn" id="impOk">恢复</button></div></div>';
+    document.body.appendChild(wrap);
+    function close() { wrap.remove() }
+    wrap.querySelector('#impCancel').addEventListener('click', close);
+    wrap.querySelector('#impOk').addEventListener('click', function () {
+      var raw = wrap.querySelector('textarea').value.trim();
+      if (!raw) { toast('先粘贴备份内容'); return }
+      var data;
+      try { data = JSON.parse(raw) } catch (e) { toast('这段内容不是有效的备份'); return }
+      var recs = Array.isArray(data) ? data : (data && data.records);
+      if (!Array.isArray(recs)) { toast('备份里没有记录'); return }
+      if (!confirm('用这份备份覆盖本机记录？共 ' + recs.length + ' 条。')) return;
+      saveAll(recs.map(normalize));
+      if (data && data.vehicle) setVehicle({
+        model: data.vehicle.model || '坦克400',
+        plate: data.vehicle.plate || '甘AF18162',
+        displacement: data.vehicle.displacement || '',
+        driver: data.vehicle.driver || ''
+      });
+      close();
+      renderHead();
+      fillRecord(todayStr());
+      renderHistory();
+      renderMonthly();
+      toast('已恢复 ' + recs.length + ' 条记录');
+    });
+  }
+
+  /* ---------------- 车辆信息 ---------------- */
+  function openVehicle() {
+    var v = getVehicle();
+    var wrap = document.createElement('div');
+    wrap.className = 'mask';
+    wrap.innerHTML = '<div class="sheet"><h3>车辆信息</h3>' +
+      '<div class="row"><span class="label">车型</span><input id="vModel" maxlength="20" value="' + esc(v.model) + '" placeholder="如 坦克400"></div>' +
+      '<div class="row"><span class="label">车牌号</span><input id="vPlate" maxlength="12" value="' + esc(v.plate) + '" placeholder="如 甘AF18162"></div>' +
+      '<div class="row"><span class="label">排量</span><input id="vDisp" maxlength="10" value="' + esc(v.displacement) + '" placeholder="如 2.0T"></div>' +
+      '<div class="row"><span class="label">驾驶员</span><input id="vDriver" maxlength="12" value="' + esc(v.driver) + '" placeholder="如 康凯"></div>' +
+      '<div class="sheet-btns"><button class="btn ghost" id="vCancel">取消</button><button class="btn" id="vSave">保存</button></div></div>';
+    document.body.appendChild(wrap);
+    wrap.querySelector('#vCancel').addEventListener('click', function () { wrap.remove() });
+    wrap.querySelector('#vSave').addEventListener('click', function () {
+      setVehicle({
+        model: wrap.querySelector('#vModel').value.trim() || '我的车',
+        plate: wrap.querySelector('#vPlate').value.trim(),
+        displacement: wrap.querySelector('#vDisp').value.trim(),
+        driver: wrap.querySelector('#vDriver').value.trim()
+      });
+      wrap.remove();
+      renderHead();
+      renderHistory();
+      renderMonthly();
+    });
+  }
+
+  /* ---------------- 页面切换 ---------------- */
+  function showTab(name) {
+    ['pgRecord', 'pgHistory', 'pgMonthly', 'pgDetail'].forEach(function (id) { $(id).classList.add('hidden') });
+    $('tabbar').style.display = '';
+    if (name === 'record') { $('pgRecord').classList.remove('hidden'); renderHead(); fillRecord(curDate || todayStr()) }
+    if (name === 'history') { $('pgHistory').classList.remove('hidden'); renderHistory() }
+    if (name === 'monthly') { $('pgMonthly').classList.remove('hidden'); renderMonthly() }
+    document.querySelectorAll('.tab').forEach(function (b) {
+      b.classList.toggle('on', b.dataset.tab === name);
+    });
+    window.scrollTo(0, 0);
+  }
+
+  function openDetail(month) {
+    ['pgRecord', 'pgHistory', 'pgMonthly'].forEach(function (id) { $(id).classList.add('hidden') });
+    $('pgDetail').classList.remove('hidden');
+    $('tabbar').style.display = 'none';
+    renderDetail(month);
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------------- 事件绑定 ---------------- */
+  function bind() {
+    setupLoc('fromCity', 'fromArea');
+    setupLoc('toCity', 'toArea');
+    setupUsers();
+
+    document.querySelectorAll('.tab').forEach(function (b) {
+      b.addEventListener('click', function () { showTab(b.dataset.tab) });
+    });
+
+    $('rDate').addEventListener('change', function () { fillRecord($('rDate').value || todayStr()) });
+    $('rReading').addEventListener('input', function () { fitReading(); updatePreview() });
+
+    $('fuelOn').addEventListener('change', function () {
+      $('fuelBody').classList.toggle('hidden', !this.checked);
+      if (this.checked) $('rLiters').focus();
+    });
+    $('chargeOn').addEventListener('change', function () {
+      $('chargeBody').classList.toggle('hidden', !this.checked);
+      if (this.checked) $('rKwh').focus();
+    });
+
+    $('btnSave').addEventListener('click', saveRecord);
+    $('btnDel').addEventListener('click', delRecord);
+    $('btnVeh').addEventListener('click', openVehicle);
+    $('btnExport').addEventListener('click', doExport);
+    $('btnImport').addEventListener('click', openImport);
+    $('btnPoster').addEventListener('click', savePoster);
+    $('btnBack').addEventListener('click', function () { showTab('monthly') });
+
+    // 历史列表：长按删除 / 点一下进明细（只有月度行进明细）
+    var holdTimer = null, holdFired = false;
+    var listEl = $('hList');
+    function startHold(e) {
+      var item = e.target.closest ? e.target.closest('.item') : null;
+      if (!item) return;
+      holdFired = false;
+      var date = item.getAttribute('data-date');
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(function () {
+        holdFired = true;
+        if (confirm('删除 ' + date + ' 这条记录？')) {
+          removeByDate(date);
+          renderHistory();
+          toast('已删除');
+        }
+      }, 650);
+    }
+    function endHold() { clearTimeout(holdTimer) }
+    listEl.addEventListener('touchstart', startHold, { passive: true });
+    listEl.addEventListener('touchend', endHold);
+    listEl.addEventListener('touchmove', endHold, { passive: true });
+    listEl.addEventListener('touchcancel', endHold);
+    listEl.addEventListener('mousedown', startHold);
+    listEl.addEventListener('mouseup', endHold);
+    listEl.addEventListener('mouseleave', endHold);
+    listEl.addEventListener('contextmenu', function (e) { e.preventDefault() });
+
+    $('mList').addEventListener('click', function (e) {
+      var row = e.target.closest ? e.target.closest('.mrow') : null;
+      if (!row) return;
+      openDetail(row.getAttribute('data-month'));
+    });
+
+    // 输入框回车收键盘
+    document.querySelectorAll('input').forEach(function (inp) {
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') inp.blur() });
+    });
+  }
+
+  /* ---------------- 启动 ---------------- */
+  function initPwaTip() {
+    var isStandalone = window.navigator.standalone === true ||
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    if (isStandalone) return;
+    if (localStorage.getItem('lichengben.tip.dismissed') === '1') return;
+    var tip = $('pwaTip');
+    tip.classList.remove('hidden');
+    $('pwaTipX').addEventListener('click', function () {
+      tip.classList.add('hidden');
+      localStorage.setItem('lichengben.tip.dismissed', '1');
+    });
+  }
+
+  function init() {
+    bind();
+    initPwaTip();
+    renderHead();
+    fillRecord(todayStr());
+    renderMonthly();
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
