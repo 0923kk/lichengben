@@ -89,7 +89,13 @@ input[type=date]::-webkit-calendar-picker-indicator{display:none}
 .fin input{border:none;background:none;text-align:right;font-size:18px;font-weight:600;width:110px;padding:0;font-variant-numeric:tabular-nums}
 .fin .fu{font-size:13px;color:var(--dim)}
 
-.loc{display:flex;gap:8px;flex:1;justify-content:flex-end}
+.loc{display:flex;gap:8px;flex:1;justify-content:flex-end;min-width:0}
+.locbtn{
+  flex:0 0 auto;width:28px;height:28px;border-radius:50%;border:none;
+  background:var(--ctrl);color:var(--txt2);font-size:19px;line-height:1;
+  display:flex;align-items:center;justify-content:center;padding:0;margin-left:8px;
+}
+.locbtn:active{background:var(--accent-weak)}
 select{
   -webkit-appearance:none;appearance:none;border:none;background:var(--ctrl);
   border-radius:8px;padding:7px 10px;font-size:14px;max-width:52%;
@@ -136,16 +142,7 @@ select:focus{outline:none}
 .it-route{font-size:14px;color:var(--txt2);margin-top:1px}
 .it-sub{font-size:13px;color:var(--dim);margin-top:2px}
 .it-r{text-align:right;flex:0 0 auto}
-.item.day{display:block}
-.day-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
-.badge{display:inline-block;font-size:11px;font-weight:400;color:var(--txt2);background:var(--ctrl);border-radius:5px;padding:0 5px;margin-left:6px;vertical-align:1px}
-.segs{margin-top:8px;border-top:1px solid var(--line);padding-top:2px}
-.seg{display:flex;justify-content:space-between;gap:10px;padding:7px 0}
-.seg+.seg{border-top:1px solid var(--line)}
-.seg-l{min-width:0;flex:1}
-.seg-route{font-size:14px;color:var(--txt)}
-.seg-sub{font-size:12.5px;color:var(--dim);margin-top:1px;line-height:1.5}
-.seg-r{flex:0 0 auto;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--txt2)}
+
 .it-km{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
 .it-l100{font-size:12px;color:var(--dim);margin-top:1px}
 .it-odo{font-size:12px;color:var(--faint);margin-top:3px}
@@ -262,7 +259,7 @@ select:focus{outline:none}
 
     <div class="card">
       <div class="row"><span class="label">出发地</span><div class="loc"><select id="fromCity"></select><select id="fromArea"></select></div></div>
-      <div class="row"><span class="label">到达地</span><div class="loc"><select id="toCity"></select><select id="toArea"></select></div></div>
+      <div id="toRows"></div>
       <div class="row"><span class="label">用车人</span><select id="rUser"></select></div>
       <div class="row hidden" id="otherRow"><span class="label">姓名</span><input id="rOther" placeholder="填用车人姓名" maxlength="12" style="flex:1;text-align:right;border:none;background:none;font-size:16px;padding:0"></div>
     </div>
@@ -273,7 +270,7 @@ select:focus{outline:none}
     </div>
 
     <button class="btn" id="btnSave">保存记录</button>
-    <button class="del-link hidden" id="btnDel">删除这一段</button>
+    <button class="del-link hidden" id="btnDel">删除这天的记录</button>
     <div class="foot">数据只存在这台手机里，不上传任何地方。换手机前记得在「历史」里导出备份。</div>
   </div>
 </section>
@@ -294,7 +291,7 @@ select:focus{outline:none}
     </div>
     <div class="empty hidden" id="hEmpty"><div class="em-t">还没有记录</div><div class="em-s">回到「记录」页，填一次今天的仪表总里程就行</div></div>
     <div class="list" id="hList"></div>
-    <div class="tip" id="hTip">点某一段进记录页修改，长按某一段可删。删掉中间的段，前后里程差会跟着重算。</div>
+    <div class="tip" id="hTip">点某一天进记录页修改，长按可删除。删掉中间的记录，前后里程差会跟着重算。</div>
     <div class="actions">
       <button class="btn ghost" id="btnExport">导出备份</button>
       <button class="btn ghost" id="btnImport">从备份恢复</button>
@@ -447,21 +444,18 @@ select:focus{outline:none}
     if (!Array.isArray(list)) list = [];
     return list.filter(function (r) { return r && r.date && !isNaN(parseFloat(r.reading)) })
       .map(normalize)
-      .sort(function (a, b) {
-        if (a.date !== b.date) return a.date < b.date ? 1 : -1;
-        return b.reading - a.reading;
-      });
+      .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0 });
   }
   function saveAll(list) { localStorage.setItem(K_REC, JSON.stringify(list)) }
   function normalize(r) {
-    var d = String(r.date).slice(0, 10);
+    var tos = Array.isArray(r.tos) ? r.tos : (r.to ? [r.to] : []);
+    tos = tos.map(shortLoc).filter(function (x) { return !!x });
     return {
-      id: r.id || (d + '-' + toNum(r.reading)),
-      date: d,
+      date: String(r.date).slice(0, 10),
       reading: toNum(r.reading),
       note: r.note || '',
       from: shortLoc(r.from),
-      to: shortLoc(r.to),
+      tos: tos,
       user: r.user || '',
       liters: toNum(r.liters),
       amount: toNum(r.amount),
@@ -472,12 +466,12 @@ select:focus{outline:none}
   }
   function upsert(rec) {
     var list = getAll();
-    var i = list.findIndex(function (r) { return r.id === rec.id });
+    var i = list.findIndex(function (r) { return r.date === rec.date });
     if (i >= 0) list[i] = rec; else list.push(rec);
     saveAll(list);
   }
-  function removeById(id) {
-    saveAll(getAll().filter(function (r) { return r.id !== id }));
+  function removeByDate(date) {
+    saveAll(getAll().filter(function (r) { return r.date !== date }));
   }
   function getVehicle() {
     var v = {};
@@ -492,16 +486,12 @@ select:focus{outline:none}
   function setVehicle(v) { localStorage.setItem(K_VEH, JSON.stringify(v)) }
 
   function decorate(list) {
-    var asc = list.slice().sort(function (a, b) {
-      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-      return a.reading - b.reading;
-    });
+    var asc = list.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0 });
     var out = [];
     var lastFuel = null, lastCharge = null;
     for (var i = 0; i < asc.length; i++) {
       var cur = asc[i];
       var kmv = i > 0 ? cur.reading - asc[i - 1].reading : null;
-      var sameDay = i > 0 && asc[i - 1].date === cur.date;
       var lt100 = null, kw100 = null;
       if (cur.liters > 0) {
         if (lastFuel !== null && cur.reading - lastFuel > 0) lt100 = 100 * cur.liters / (cur.reading - lastFuel);
@@ -512,10 +502,10 @@ select:focus{outline:none}
         lastCharge = cur.reading;
       }
       out.push({
-        id: cur.id, date: cur.date, reading: cur.reading, note: cur.note, from: cur.from, to: cur.to,
+        date: cur.date, reading: cur.reading, note: cur.note, from: cur.from, tos: cur.tos,
         user: cur.user, liters: cur.liters, amount: cur.amount, kwh: cur.kwh,
         chargeCost: cur.chargeCost, toll: cur.toll,
-        km: kmv, seg: sameDay, lt100: lt100, kw100: kw100
+        km: kmv, lt100: lt100, kw100: kw100
       });
     }
     return out.reverse();
@@ -553,14 +543,12 @@ select:focus{outline:none}
     if (startReading !== null && endReading !== null) kmv = endReading - startReading;
     else if (inside.length >= 2) kmv = inside[0].reading - inside[inside.length - 1].reading;
     var liters = 0, fuelCost = 0, kwh = 0, chargeCost = 0, toll = 0;
-    var dates = {}, dayCount = 0;
     for (var i = 0; i < inside.length; i++) {
       liters += inside[i].liters; fuelCost += inside[i].amount;
       kwh += inside[i].kwh; chargeCost += inside[i].chargeCost; toll += inside[i].toll;
-      if (!dates[inside[i].date]) { dates[inside[i].date] = 1; dayCount++ }
     }
     return {
-      month: month, days: dayCount, count: inside.length,
+      month: month, days: inside.length,
       startDate: startRec ? startRec.date : '', startReading: startReading,
       endDate: endRec ? endRec.date : '', endReading: endReading,
       km: kmv, liters: liters, fuelCost: fuelCost, kwh: kwh, chargeCost: chargeCost, toll: toll,
@@ -569,18 +557,10 @@ select:focus{outline:none}
     };
   }
 
-  function prevBefore(date, reading) {
+  function prevRecord(date) {
     var list = getAll();
-    for (var i = 0; i < list.length; i++) {
-      var r = list[i];
-      if (r.date < date) return r;
-      if (r.date === date && r.reading < reading) return r;
-    }
+    for (var i = 0; i < list.length; i++) if (list[i].date < date) return list[i];
     return null;
-  }
-  function segmentsOf(date) {
-    return getAll().filter(function (r) { return r.date === date })
-      .sort(function (a, b) { return a.reading - b.reading });
   }
 
   /* ---------------- toast ---------------- */
@@ -682,7 +662,8 @@ select:focus{outline:none}
 
   /* ---------------- 记录页 ---------------- */
   var curDate = todayStr();
-  var curEditId = null;
+  var toRows = [];
+  var MAX_TO = 4;
   var measureCtx = document.createElement('canvas').getContext('2d');
 
   function fitReading() {
@@ -703,15 +684,12 @@ select:focus{outline:none}
     var val = toNum($('rReading').value);
     var pvL = $('pvL'), pvN = $('pvN');
     pvN.classList.remove('bad');
-    var segs = segmentsOf(curDate);
     if (!val) {
-      pvL.textContent = segs.length
-        ? ('今天已记 ' + segs.length + ' 段，本段请填新的总里程')
-        : '填上仪表总里程，自动算当天跑了多少';
+      pvL.textContent = '填上仪表总里程，自动算当天跑了多少';
       pvN.textContent = '';
       return;
     }
-    var prev = prevBefore(curDate, val);
+    var prev = prevRecord(curDate);
     if (!prev) {
       pvL.textContent = '这是第一条记录';
       pvN.textContent = '';
@@ -723,19 +701,90 @@ select:focus{outline:none}
       pvN.textContent = '—';
       pvN.classList.add('bad');
     } else {
-      pvL.textContent = (prev.date === curDate ? '本段行驶' : '当日行驶');
+      pvL.textContent = '当日行驶';
       pvN.textContent = '+' + km(kmv) + ' km';
     }
   }
 
-  function fillRecord(date, editId) {
+  /* ---- 到达地：默认一行，点 + 再加一行（一天多趟） ---- */
+  function destValue(row) {
+    var ci = Number(row.city.value) || 0;
+    var ai = Number(row.area.value) || 0;
+    return REGIONS[ci][0] + '\u00b7' + (REGIONS[ci][1][ai] || REGIONS[ci][1][0]);
+  }
+
+  function renumberDest() {
+    toRows.forEach(function (r, i) {
+      r.label.textContent = i === 0 ? '到达地' : '到达地 ' + (i + 1);
+      r.btn.textContent = i === 0 ? '+' : '\u2212';
+      r.btn.setAttribute('aria-label', i === 0 ? '再加一个到达地' : '删掉这个到达地');
+      r.btn.style.visibility = (i === 0 && toRows.length >= MAX_TO) ? 'hidden' : '';
+    });
+  }
+
+  function addDestRow(value) {
+    if (toRows.length >= MAX_TO) return;
+    var row = document.createElement('div');
+    row.className = 'row';
+    var label = document.createElement('span');
+    label.className = 'label';
+    var loc = document.createElement('div');
+    loc.className = 'loc';
+    var city = document.createElement('select');
+    var area = document.createElement('select');
+    loc.appendChild(city);
+    loc.appendChild(area);
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'locbtn';
+    row.appendChild(label);
+    row.appendChild(loc);
+    row.appendChild(btn);
+
+    fillCities(city);
+    fillAreas(city, area);
+    city.addEventListener('change', function () { fillAreas(city, area) });
+
+    var idx = locSplit(value) || locSplit('兰州市\u00b7城关区');
+    city.value = String(idx[0]);
+    fillAreas(city, area, idx[1]);
+
+    var o = { row: row, label: label, city: city, area: area, btn: btn };
+    btn.addEventListener('click', function () {
+      if (o === toRows[0]) addDestRow();
+      else removeDestRow(o);
+    });
+    $('toRows').appendChild(row);
+    toRows.push(o);
+    renumberDest();
+  }
+
+  function removeDestRow(o) {
+    if (toRows.length <= 1) return;
+    var i = toRows.indexOf(o);
+    if (i < 0) return;
+    o.row.remove();
+    toRows.splice(i, 1);
+    renumberDest();
+  }
+
+  function setDestinations(list) {
+    toRows.forEach(function (r) { r.row.remove() });
+    toRows = [];
+    var vals = (list || []).slice(0, MAX_TO);
+    if (!vals.length) vals = [''];
+    vals.forEach(function (v) { addDestRow(v) });
+  }
+
+  function getDestinations() {
+    return toRows.map(destValue);
+  }
+
+  function fillRecord(date) {
     curDate = date || todayStr();
-    curEditId = editId || null;
     var list = getAll();
-    var rec = curEditId ? list.find(function (r) { return r.id === curEditId }) : null;
-    var segs = list.filter(function (r) { return r.date === curDate })
-      .sort(function (a, b) { return a.reading - b.reading });
-    var last = segs.length ? segs[segs.length - 1] : null;
+    var rec = list.find(function (r) { return r.date === curDate });
+    var last = list[0];
 
     $('rDate').value = curDate;
     $('rReading').value = rec ? String(rec.reading) : '';
@@ -748,21 +797,13 @@ select:focus{outline:none}
     $('fuelBody').classList.toggle('hidden', !$('fuelOn').checked);
     $('chargeBody').classList.toggle('hidden', !$('chargeOn').checked);
 
-    if (rec) {
-      setLoc('from', rec.from);
-      setLoc('to', rec.to);
-      setUser(rec.user);
-    } else {
-      // 接着上一段跑：出发地默认是上一段的到达地，用车人沿用
-      setLoc('from', last ? last.to : '');
-      setLoc('to', '');
-      setUser(last ? last.user : '');
-    }
+    setLoc('from', rec ? rec.from : '');
+    setDestinations(rec ? rec.tos : []);
+    setUser(rec ? rec.user : (last ? last.user : ''));
     $('rToll').value = rec && rec.toll ? String(rec.toll) : '';
     $('rNote').value = rec ? rec.note || '' : '';
 
-    $('btnSave').textContent = rec ? '更新这一段'
-      : (segs.length ? '保存第 ' + (segs.length + 1) + ' 段' : '保存记录');
+    $('btnSave').textContent = rec ? '保存修改' : '保存记录';
     $('btnSave').classList.toggle('update', !!rec);
     $('btnDel').classList.toggle('hidden', !rec);
     fitReading();
@@ -774,7 +815,7 @@ select:focus{outline:none}
     if (!date || date > todayStr()) { toast('日期不能选未来'); return }
     var reading = toNum($('rReading').value);
     if (!reading) { toast('先填仪表总里程'); $('rReading').focus(); return }
-    var prev = prevBefore(date, reading);
+    var prev = prevRecord(date);
     if (prev && reading < prev.reading) {
       if (!confirm('这次读数 ' + reading + ' km 比上一条（' + prev.date + ' 的 ' + prev.reading + ' km）小。\n\n可能是漏记或换表。确定保存？')) return;
     }
@@ -787,10 +828,8 @@ select:focus{outline:none}
     var user = getUser();
     if (!user) { toast('填一下用车人姓名'); return }
 
-    var segs = segmentsOf(date);
-    var id = curEditId || (date + '-' + reading + '-' + Math.random().toString(36).slice(2, 6));
+    var tos = getDestinations();
     upsert({
-      id: id,
       date: date,
       reading: reading,
       liters: liters,
@@ -798,24 +837,23 @@ select:focus{outline:none}
       kwh: kwh,
       chargeCost: chargeOn ? toNum($('rChargeCost').value) : 0,
       from: getLoc('from'),
-      to: getLoc('to'),
+      tos: tos,
+      to: tos[0] || '',
       user: user,
       toll: toNum($('rToll').value),
       note: $('rNote').value.trim()
     });
-    var wasEdit = !!curEditId;
     fillRecord(date);
-    toast(wasEdit ? '已更新这一段' : (segs.length ? '已保存第 ' + (segs.length + 1) + ' 段' : '已保存'));
+    toast('已保存');
   }
 
   function delRecord() {
-    if (!curEditId) return;
-    var rec = getAll().find(function (r) { return r.id === curEditId });
-    if (!rec) return;
-    if (!confirm('删除 ' + rec.date + ' 的这一段（总里程 ' + rec.reading + ' km）？\n删掉后前后里程差会重算。')) return;
-    removeById(curEditId);
+    if (!$('rReading').value && !getAll().some(function (r) { return r.date === curDate })) return;
+    if (!getAll().some(function (r) { return r.date === curDate })) return;
+    if (!confirm('删除 ' + curDate + ' 这条记录？\n前后两天的里程差会重算。')) return;
+    removeByDate(curDate);
     fillRecord(curDate);
-    toast('已删除这一段');
+    toast('已删除');
   }
 
   /* ---------------- 历史 ---------------- */
@@ -826,11 +864,7 @@ select:focus{outline:none}
     $('hModel').textContent = v.plate ? (v.model + (v.displacement ? '（' + buildSpec(v.displacement) + '）' : '')) : '';
     $('hSpec').textContent = v.driver || '';
     $('hSpec').style.display = v.driver ? '' : 'none';
-
-    var days = {};
-    list.forEach(function (r) { days[r.date] = 1 });
-    var dayCount = Object.keys(days).length;
-    $('hCount').textContent = '共 ' + dayCount + ' 天 · ' + list.length + ' 段';
+    $('hCount').textContent = '共 ' + list.length + ' 天有记录';
     $('hEmpty').classList.toggle('hidden', list.length > 0);
     $('hList').style.display = list.length ? '' : 'none';
     $('hTip').style.display = list.length ? '' : 'none';
@@ -845,41 +879,36 @@ select:focus{outline:none}
 
     var prevMonth = '';
     var html = '';
-    var i = 0;
-    while (i < list.length) {
-      var date = list[i].date, group = [];
-      while (i < list.length && list[i].date === date) { group.push(list[i]); i++ }
-      var m = date.slice(0, 7);
+    list.forEach(function (r) {
+      var m = r.date.slice(0, 7);
       if (m !== prevMonth) {
         html += '<div class="msep">' + esc(monthTitle(m)) + '</div>';
         prevMonth = m;
       }
-      var segs = group.slice().reverse();   // 当天按读数从小到大
-      var dayKm = group[0].km;              // 当天最后读数 − 前一天最后读数
-      html += '<div class="item day" data-date="' + date + '">' +
-        '<div class="day-h"><div class="it-date">' + date +
-        (segs.length > 1 ? '<span class="badge">' + segs.length + ' 段</span>' : '') +
-        '</div><div class="it-km">' + (dayKm === null ? '首条' : km(dayKm) + ' km') + '</div></div>' +
-        '<div class="segs">';
-      segs.forEach(function (r) {
-        var route = (r.from && r.to) ? areaName(r.from) + ' → ' + areaName(r.to) : '';
-        var subs = [];
-        if (r.user) subs.push('用车人 ' + esc(r.user));
-        if (r.liters > 0) subs.push('加油 ' + km(r.liters) + ' L' + (r.amount > 0 ? ' · ' + money(r.amount) + ' 元' : ''));
-        if (r.kwh > 0) subs.push('充电 ' + km(r.kwh) + ' kWh' + (r.chargeCost > 0 ? ' · ' + money(r.chargeCost) + ' 元' : ''));
-        if (r.toll > 0) subs.push('通行费 ' + money(r.toll) + ' 元');
-        if (r.note) subs.push(esc(r.note));
-        html += '<div class="seg" data-id="' + esc(r.id) + '" data-date="' + r.date + '">' +
-          '<div class="seg-l">' +
-          (route ? '<div class="seg-route">' + esc(route) + '</div>' : '') +
-          (subs.length ? '<div class="seg-sub">' + subs.join(' · ') + '</div>' : '') +
-          (!route && !subs.length ? '<div class="seg-sub">未填路线</div>' : '') +
-          '</div>' +
-          (segs.length > 1 ? '<div class="seg-r">' + (r.km === null ? '首条' : km(r.km) + ' km') + '</div>' : '') +
-          '</div>';
+      // 城关区 → 会宁县 → 榆中县；相邻相同的地名只留一个
+      var names = [];
+      [r.from].concat(r.tos).forEach(function (loc) {
+        var n = areaName(loc);
+        if (n && names[names.length - 1] !== n) names.push(n);
       });
-      html += '</div></div>';
-    }
+      var route = names.join(' → ');
+      var subs = [];
+      if (r.user) subs.push('用车人 ' + esc(r.user));
+      if (r.liters > 0) subs.push('加油 ' + km(r.liters) + ' L' + (r.amount > 0 ? ' · ' + money(r.amount) + ' 元' : ''));
+      if (r.kwh > 0) subs.push('充电 ' + km(r.kwh) + ' kWh' + (r.chargeCost > 0 ? ' · ' + money(r.chargeCost) + ' 元' : ''));
+      if (r.toll > 0) subs.push('通行费 ' + money(r.toll) + ' 元');
+      if (r.note) subs.push(esc(r.note));
+      html += '<div class="item" data-date="' + r.date + '">' +
+        '<div class="it-l">' +
+          '<div class="it-date">' + r.date + '</div>' +
+          (route ? '<div class="it-route">' + esc(route) + '</div>' : '') +
+          (subs.length ? '<div class="it-sub">' + subs.join(' · ') + '</div>' : '') +
+        '</div>' +
+        '<div class="it-r">' +
+          '<div class="it-km">' + (r.km === null ? '首条' : km(r.km) + ' km') + '</div>' +
+          '<div class="it-odo">仪表 ' + r.reading + '</div>' +
+        '</div></div>';
+    });
     $('hList').innerHTML = html;
   }
 
@@ -925,7 +954,6 @@ select:focus{outline:none}
       modelText: v.plate ? v.plate + '\u2003\u2002' + v.model + (v.displacement ? '（' + buildSpec(v.displacement) + '）' : '') : v.model,
       specLine: v.driver || '',
       days: d.days,
-      count: d.count,
       km: {
         startDate: d.startDate || '无记录',
         startReading: d.startReading === null ? '—' : String(d.startReading),
@@ -968,7 +996,7 @@ select:focus{outline:none}
     $('dtToll').innerHTML = d.cost.toll + '<small>元</small>';
     $('dtL100').innerHTML = d.fuel.l100 + (d.fuel.l100 === '—' ? '' : '<small>L/100km</small>');
     $('dtFormula').textContent = d.fuel.formula ? ('本月用油 ' + d.fuel.liters + ' L：' + d.fuel.formula) : '本月缺里程或没有加油，算不出来';
-    $('dtFoot').textContent = d.days + ' 天 · ' + d.count + ' 段 · 于 ' + todayStr() + ' 导出';
+    $('dtFoot').textContent = d.days + ' 条记录 · 于 ' + todayStr() + ' 导出';
   }
 
   /* ---------------- 出图（照搬小程序的版式） ---------------- */
@@ -1125,7 +1153,7 @@ select:focus{outline:none}
       vehicle: getVehicle(),
       records: getAll().map(function (r) {
         return {
-          date: r.date, reading: r.reading, note: r.note, from: r.from, to: r.to,
+          date: r.date, reading: r.reading, note: r.note, from: r.from, to: r.tos[0] || '', tos: r.tos,
           user: r.user, liters: r.liters, amount: r.amount, kwh: r.kwh,
           chargeCost: r.chargeCost, toll: r.toll
         };
@@ -1232,7 +1260,6 @@ select:focus{outline:none}
   /* ---------------- 事件绑定 ---------------- */
   function bind() {
     setupLoc('fromCity', 'fromArea');
-    setupLoc('toCity', 'toArea');
     setupUsers();
 
     document.querySelectorAll('.tab').forEach(function (b) {
@@ -1259,23 +1286,21 @@ select:focus{outline:none}
     $('btnPoster').addEventListener('click', savePoster);
     $('btnBack').addEventListener('click', function () { showTab('monthly') });
 
-    // 历史列表：点某一段 → 进记录页改它；长按某一段 → 删它
+    // 历史列表：点一条进记录页改；长按删除这条（同一天多趟也只是一条）
     var holdTimer = null, holdFired = false;
     var listEl = $('hList');
-    function segOf(t) { return t.closest ? t.closest('.seg') : null }
     function startHold(e) {
-      var seg = segOf(e.target);
-      if (!seg) return;
+      var item = e.target.closest ? e.target.closest('.item') : null;
+      if (!item) return;
       holdFired = false;
-      var id = seg.getAttribute('data-id');
-      var date = seg.getAttribute('data-date');
+      var date = item.getAttribute('data-date');
       clearTimeout(holdTimer);
       holdTimer = setTimeout(function () {
         holdFired = true;
-        if (confirm('删除 ' + date + ' 的这一段？\n前后里程差会重算。')) {
-          removeById(id);
+        if (confirm('删除 ' + date + ' 这条记录？\n前后两天的里程差会重算。')) {
+          removeByDate(date);
           renderHistory();
-          toast('已删除这一段');
+          toast('已删除');
         }
       }, 650);
     }
@@ -1290,11 +1315,10 @@ select:focus{outline:none}
     listEl.addEventListener('contextmenu', function (e) { e.preventDefault() });
     listEl.addEventListener('click', function (e) {
       if (holdFired) { holdFired = false; return }
-      var seg = segOf(e.target);
-      if (!seg) return;
-      var date = seg.getAttribute('data-date');
+      var item = e.target.closest ? e.target.closest('.item') : null;
+      if (!item) return;
       showTab('record');
-      fillRecord(date, seg.getAttribute('data-id'));
+      fillRecord(item.getAttribute('data-date'));
     });
 
     $('mList').addEventListener('click', function (e) {
