@@ -89,13 +89,18 @@ input[type=date]::-webkit-calendar-picker-indicator{display:none}
 .fin input{border:none;background:none;text-align:right;font-size:18px;font-weight:600;width:110px;padding:0;font-variant-numeric:tabular-nums}
 .fin .fu{font-size:13px;color:var(--dim)}
 
-.loc{display:flex;gap:8px;flex:1;justify-content:flex-end;min-width:0}
+.loc{display:flex;gap:6px;flex:1;justify-content:flex-start;min-width:0}
+.loc .select,.loc select{flex:1;min-width:0;max-width:none}
+.loccard .label{width:62px;flex:0 0 62px}
+.locgap{width:26px;flex:0 0 26px}
 .locbtn{
-  flex:0 0 auto;width:28px;height:28px;border-radius:50%;border:none;
-  background:var(--ctrl);color:var(--txt2);font-size:19px;line-height:1;
-  display:flex;align-items:center;justify-content:center;padding:0;margin-left:8px;
+  flex:0 0 auto;width:26px;height:26px;border-radius:50%;border:none;
+  background:var(--ctrl);color:var(--txt2);font-size:18px;line-height:1;
+  display:flex;align-items:center;justify-content:center;padding:0;margin:0;
 }
 .locbtn:active{background:var(--accent-weak)}
+.locbtn[disabled]{visibility:hidden}
+.locuser{flex:0 0 auto;max-width:56%}
 select{
   -webkit-appearance:none;appearance:none;border:none;background:var(--ctrl);
   border-radius:8px;padding:7px 10px;font-size:14px;max-width:52%;
@@ -257,11 +262,9 @@ select:focus{outline:none}
       </div>
     </div>
 
-    <div class="card">
-      <div class="row"><span class="label">出发地</span><div class="loc"><select id="fromCity"></select><select id="fromArea"></select></div></div>
+    <div class="card loccard">
+      <div class="row"><span class="label">出发地</span><span class="locgap"></span><div class="loc"><select id="fromCity"></select><select id="fromArea"></select></div></div>
       <div id="toRows"></div>
-      <div class="row"><span class="label">用车人</span><select id="rUser"></select></div>
-      <div class="row hidden" id="otherRow"><span class="label">姓名</span><input id="rOther" placeholder="填用车人姓名" maxlength="12" style="flex:1;text-align:right;border:none;background:none;font-size:16px;padding:0"></div>
     </div>
 
     <div class="card">
@@ -449,14 +452,26 @@ select:focus{outline:none}
   function saveAll(list) { localStorage.setItem(K_REC, JSON.stringify(list)) }
   function normalize(r) {
     var tos = Array.isArray(r.tos) ? r.tos : (r.to ? [r.to] : []);
-    tos = tos.map(shortLoc).filter(function (x) { return !!x });
+    var legs;
+    if (Array.isArray(r.legs) && r.legs.length) {
+      legs = r.legs.map(function (l) {
+        return { to: shortLoc(l && l.to), user: String((l && l.user) || r.user || '') };
+      });
+    } else {
+      legs = tos.map(function (t) { return { to: shortLoc(t), user: String(r.user || '') } });
+    }
+    legs = legs.filter(function (l) { return !!l.to });
+    var users = legs.map(function (l) { return l.user });
     return {
       date: String(r.date).slice(0, 10),
       reading: toNum(r.reading),
       note: r.note || '',
       from: shortLoc(r.from),
-      tos: tos,
-      user: r.user || '',
+      legs: legs,
+      tos: legs.map(function (l) { return l.to }),
+      users: users,
+      to: legs.length ? legs[0].to : '',
+      user: legs.length ? legs[0].user : '',
       liters: toNum(r.liters),
       amount: toNum(r.amount),
       kwh: toNum(r.kwh),
@@ -502,7 +517,7 @@ select:focus{outline:none}
         lastCharge = cur.reading;
       }
       out.push({
-        date: cur.date, reading: cur.reading, note: cur.note, from: cur.from, tos: cur.tos,
+        date: cur.date, reading: cur.reading, note: cur.note, from: cur.from, legs: cur.legs, tos: cur.tos,
         user: cur.user, liters: cur.liters, amount: cur.amount, kwh: cur.kwh,
         chargeCost: cur.chargeCost, toll: cur.toll,
         km: kmv, lt100: lt100, kw100: kw100
@@ -619,51 +634,10 @@ select:focus{outline:none}
     return REGIONS[ci][0] + '·' + (REGIONS[ci][1][ai] || REGIONS[ci][1][0]);
   }
 
-  var otherIndex = USER_LIST.length;
-  function setupUsers() {
-    var sel = $('rUser');
-    sel.innerHTML = '';
-    USER_LIST.forEach(function (n, i) {
-      var o = document.createElement('option');
-      o.value = i; o.textContent = n;
-      sel.appendChild(o);
-    });
-    var o = document.createElement('option');
-    o.value = otherIndex; o.textContent = OTHER_LABEL;
-    sel.appendChild(o);
-    sel.addEventListener('change', function () {
-      $('otherRow').classList.toggle('hidden', Number(sel.value) !== otherIndex);
-    });
-  }
-  function setUser(name) {
-    var sel = $('rUser');
-    var idx = USER_LIST.indexOf(name);
-    if (name && idx < 0) {
-      var o = document.createElement('option');
-      o.value = 'x-' + name; o.textContent = name;
-      sel.appendChild(o);
-      sel.value = o.value;
-      $('otherRow').classList.add('hidden');
-      $('rOther').value = name;
-      return;
-    }
-    sel.value = String(idx >= 0 ? idx : 0);
-    $('otherRow').classList.add('hidden');
-    $('rOther').value = '';
-  }
-  function getUser() {
-    var sel = $('rUser');
-    var val = String(sel.value);
-    if (val.indexOf('x-') === 0) return val.slice(2);
-    var i = Number(val);
-    if (i === otherIndex) return $('rOther').value.trim();
-    return USER_LIST[i] || USER_LIST[0];
-  }
-
   /* ---------------- 记录页 ---------------- */
   var curDate = todayStr();
-  var toRows = [];
-  var MAX_TO = 4;
+  var legRows = [];
+  var MAX_LEG = 4;
   var measureCtx = document.createElement('canvas').getContext('2d');
 
   function fitReading() {
@@ -706,78 +680,158 @@ select:focus{outline:none}
     }
   }
 
-  /* ---- 到达地：默认一行，点 + 再加一行（一天多趟） ---- */
-  function destValue(row) {
-    var ci = Number(row.city.value) || 0;
-    var ai = Number(row.area.value) || 0;
+  /* ---- 用车人下拉（每趟各一个） ---- */
+  function fillUserSelect(sel) {
+    sel.innerHTML = '';
+    USER_LIST.forEach(function (n, i) {
+      var o = document.createElement('option');
+      o.value = String(i);
+      o.textContent = n;
+      sel.appendChild(o);
+    });
+    var o = document.createElement('option');
+    o.value = 'other';
+    o.textContent = OTHER_LABEL;
+    sel.appendChild(o);
+  }
+  function setUserInSelect(sel, nameInput, name) {
+    var i = USER_LIST.indexOf(name);
+    if (i >= 0) {
+      sel.value = String(i);
+      nameInput.value = '';
+    } else if (name) {
+      sel.value = 'other';
+      nameInput.value = name;
+    } else {
+      sel.value = '0';
+      nameInput.value = '';
+    }
+  }
+  function userFromSelect(sel, nameInput) {
+    if (sel.value === 'other') return nameInput.value.trim();
+    return USER_LIST[Number(sel.value)] || USER_LIST[0];
+  }
+
+  /* ---- 到达地：每行一趟，加号就在「到达地」后面；下面跟着这一趟的用车人 ---- */
+  function destValue(o) {
+    var ci = Number(o.city.value) || 0;
+    var ai = Number(o.area.value) || 0;
     return REGIONS[ci][0] + '\u00b7' + (REGIONS[ci][1][ai] || REGIONS[ci][1][0]);
   }
 
-  function renumberDest() {
-    toRows.forEach(function (r, i) {
-      r.label.textContent = i === 0 ? '到达地' : '到达地 ' + (i + 1);
-      r.btn.textContent = i === 0 ? '+' : '\u2212';
-      r.btn.setAttribute('aria-label', i === 0 ? '再加一个到达地' : '删掉这个到达地');
-      r.btn.style.visibility = (i === 0 && toRows.length >= MAX_TO) ? 'hidden' : '';
+  function renumberLegs() {
+    legRows.forEach(function (L, i) {
+      L.toLabel.textContent = i === 0 ? '到达地' : '到达地 ' + (i + 1);
+      L.userLabel.textContent = i === 0 ? '用车人' : '用车人 ' + (i + 1);
+      L.toBtn.textContent = i === 0 ? '+' : '\u2212';
+      L.toBtn.setAttribute('aria-label', i === 0 ? '再加一趟行程' : '删掉这一趟');
+      L.toBtn.disabled = (i === 0 && legRows.length >= MAX_LEG);
     });
   }
 
-  function addDestRow(value) {
-    if (toRows.length >= MAX_TO) return;
-    var row = document.createElement('div');
-    row.className = 'row';
-    var label = document.createElement('span');
-    label.className = 'label';
+  function addLeg(leg) {
+    if (legRows.length >= MAX_LEG) return;
+    leg = leg || {};
+    var first = legRows.length === 0;
+
+    var toRow = document.createElement('div');
+    toRow.className = 'row';
+    var toLabel = document.createElement('span');
+    toLabel.className = 'label';
+    var toBtn = document.createElement('button');
+    toBtn.type = 'button';
+    toBtn.className = 'locbtn';
     var loc = document.createElement('div');
     loc.className = 'loc';
     var city = document.createElement('select');
     var area = document.createElement('select');
     loc.appendChild(city);
     loc.appendChild(area);
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'locbtn';
-    row.appendChild(label);
-    row.appendChild(loc);
-    row.appendChild(btn);
+    toRow.appendChild(toLabel);
+    toRow.appendChild(toBtn);
+    toRow.appendChild(loc);
+
+    var userRow = document.createElement('div');
+    userRow.className = 'row';
+    var userLabel = document.createElement('span');
+    userLabel.className = 'label';
+    var gap = document.createElement('span');
+    gap.className = 'locgap';
+    var userSel = document.createElement('select');
+    userSel.className = 'locuser';
+    fillUserSelect(userSel);
+    userRow.appendChild(userLabel);
+    userRow.appendChild(gap);
+    userRow.appendChild(userSel);
+
+    var nameRow = document.createElement('div');
+    nameRow.className = 'row hidden';
+    var nameLabel = document.createElement('span');
+    nameLabel.className = 'label';
+    nameLabel.textContent = '姓名';
+    var gap2 = document.createElement('span');
+    gap2.className = 'locgap';
+    var nameInput = document.createElement('input');
+    nameInput.maxLength = 12;
+    nameInput.placeholder = '填用车人姓名';
+    nameInput.style.cssText = 'flex:1;min-width:0;text-align:right;border:none;background:none;font-size:16px;padding:0';
+    nameRow.appendChild(nameLabel);
+    nameRow.appendChild(gap2);
+    nameRow.appendChild(nameInput);
 
     fillCities(city);
     fillAreas(city, area);
     city.addEventListener('change', function () { fillAreas(city, area) });
 
-    var idx = locSplit(value) || locSplit('兰州市\u00b7城关区');
+    var idx = locSplit(leg.to) || locSplit('兰州市\u00b7城关区');
     city.value = String(idx[0]);
     fillAreas(city, area, idx[1]);
-
-    var o = { row: row, label: label, city: city, area: area, btn: btn };
-    btn.addEventListener('click', function () {
-      if (o === toRows[0]) addDestRow();
-      else removeDestRow(o);
+    setUserInSelect(userSel, nameInput, leg.user);
+    nameRow.classList.toggle('hidden', userSel.value !== 'other');
+    userSel.addEventListener('change', function () {
+      nameRow.classList.toggle('hidden', userSel.value !== 'other');
+      if (userSel.value === 'other') nameInput.focus();
     });
-    $('toRows').appendChild(row);
-    toRows.push(o);
-    renumberDest();
+
+    var L = {
+      toRow: toRow, toLabel: toLabel, toBtn: toBtn, city: city, area: area,
+      userRow: userRow, userLabel: userLabel, userSel: userSel, nameRow: nameRow, nameInput: nameInput
+    };
+    toBtn.addEventListener('click', function () {
+      if (L === legRows[0]) addLeg({ to: '', user: userFromSelect(legRows[0].userSel, legRows[0].nameInput) });
+      else removeLeg(L);
+    });
+
+    $('toRows').appendChild(toRow);
+    $('toRows').appendChild(userRow);
+    $('toRows').appendChild(nameRow);
+    legRows.push(L);
+    renumberLegs();
   }
 
-  function removeDestRow(o) {
-    if (toRows.length <= 1) return;
-    var i = toRows.indexOf(o);
+  function removeLeg(L) {
+    if (legRows.length <= 1) return;
+    var i = legRows.indexOf(L);
     if (i < 0) return;
-    o.row.remove();
-    toRows.splice(i, 1);
-    renumberDest();
+    L.toRow.remove();
+    L.userRow.remove();
+    L.nameRow.remove();
+    legRows.splice(i, 1);
+    renumberLegs();
   }
 
-  function setDestinations(list) {
-    toRows.forEach(function (r) { r.row.remove() });
-    toRows = [];
-    var vals = (list || []).slice(0, MAX_TO);
-    if (!vals.length) vals = [''];
-    vals.forEach(function (v) { addDestRow(v) });
+  function setLegs(list, defaultUser) {
+    legRows.forEach(function (L) { L.toRow.remove(); L.userRow.remove(); L.nameRow.remove() });
+    legRows = [];
+    var vals = (list || []).slice(0, MAX_LEG);
+    if (!vals.length) vals = [{ to: '', user: defaultUser || '' }];
+    vals.forEach(function (v) { addLeg({ to: v.to, user: v.user || defaultUser || '' }) });
   }
 
-  function getDestinations() {
-    return toRows.map(destValue);
+  function getLegs() {
+    return legRows.map(function (L) {
+      return { to: destValue(L), user: userFromSelect(L.userSel, L.nameInput) };
+    });
   }
 
   function fillRecord(date) {
@@ -798,8 +852,7 @@ select:focus{outline:none}
     $('chargeBody').classList.toggle('hidden', !$('chargeOn').checked);
 
     setLoc('from', rec ? rec.from : '');
-    setDestinations(rec ? rec.tos : []);
-    setUser(rec ? rec.user : (last ? last.user : ''));
+    setLegs(rec ? rec.legs : [], last ? last.user : '');
     $('rToll').value = rec && rec.toll ? String(rec.toll) : '';
     $('rNote').value = rec ? rec.note || '' : '';
 
@@ -825,10 +878,11 @@ select:focus{outline:none}
     var chargeOn = $('chargeOn').checked;
     var kwh = chargeOn ? toNum($('rKwh').value) : 0;
     if (chargeOn && kwh <= 0) { toast('填一下充电度数'); return }
-    var user = getUser();
-    if (!user) { toast('填一下用车人姓名'); return }
 
-    var tos = getDestinations();
+    var legs = getLegs();
+    var missing = legs.some(function (l) { return !l.user });
+    if (missing) { toast('填一下用车人姓名'); return }
+
     upsert({
       date: date,
       reading: reading,
@@ -837,9 +891,11 @@ select:focus{outline:none}
       kwh: kwh,
       chargeCost: chargeOn ? toNum($('rChargeCost').value) : 0,
       from: getLoc('from'),
-      tos: tos,
-      to: tos[0] || '',
-      user: user,
+      legs: legs,
+      tos: legs.map(function (l) { return l.to }),
+      users: legs.map(function (l) { return l.user }),
+      to: legs[0] ? legs[0].to : '',
+      user: legs[0] ? legs[0].user : '',
       toll: toNum($('rToll').value),
       note: $('rNote').value.trim()
     });
@@ -848,7 +904,6 @@ select:focus{outline:none}
   }
 
   function delRecord() {
-    if (!$('rReading').value && !getAll().some(function (r) { return r.date === curDate })) return;
     if (!getAll().some(function (r) { return r.date === curDate })) return;
     if (!confirm('删除 ' + curDate + ' 这条记录？\n前后两天的里程差会重算。')) return;
     removeByDate(curDate);
@@ -893,7 +948,9 @@ select:focus{outline:none}
       });
       var route = names.join(' → ');
       var subs = [];
-      if (r.user) subs.push('用车人 ' + esc(r.user));
+      var users = [];
+      r.legs.forEach(function (l) { if (l.user && users.indexOf(l.user) < 0) users.push(l.user) });
+      if (users.length) subs.push('用车人 ' + esc(users.join('、')));
       if (r.liters > 0) subs.push('加油 ' + km(r.liters) + ' L' + (r.amount > 0 ? ' · ' + money(r.amount) + ' 元' : ''));
       if (r.kwh > 0) subs.push('充电 ' + km(r.kwh) + ' kWh' + (r.chargeCost > 0 ? ' · ' + money(r.chargeCost) + ' 元' : ''));
       if (r.toll > 0) subs.push('通行费 ' + money(r.toll) + ' 元');
@@ -1153,7 +1210,8 @@ select:focus{outline:none}
       vehicle: getVehicle(),
       records: getAll().map(function (r) {
         return {
-          date: r.date, reading: r.reading, note: r.note, from: r.from, to: r.tos[0] || '', tos: r.tos,
+          date: r.date, reading: r.reading, note: r.note, from: r.from,
+          to: r.tos[0] || '', tos: r.tos, legs: r.legs, users: r.users,
           user: r.user, liters: r.liters, amount: r.amount, kwh: r.kwh,
           chargeCost: r.chargeCost, toll: r.toll
         };
@@ -1260,7 +1318,6 @@ select:focus{outline:none}
   /* ---------------- 事件绑定 ---------------- */
   function bind() {
     setupLoc('fromCity', 'fromArea');
-    setupUsers();
 
     document.querySelectorAll('.tab').forEach(function (b) {
       b.addEventListener('click', function () { showTab(b.dataset.tab) });
