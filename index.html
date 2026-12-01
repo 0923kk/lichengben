@@ -128,14 +128,17 @@ select:focus{outline:none}
 .sec-title{font-size:17px;font-weight:600}
 .sec-spec{font-size:13px;color:var(--txt2);display:block;margin-top:2px}
 .sec-count{font-size:13px;color:var(--dim)}
-.mstat-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px;color:var(--dim);margin:18px 2px 8px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mstat-row{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:var(--dim);margin:18px 2px 8px}
+.msel{position:relative;display:inline-flex;align-items:center}
+.msel select{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:3px 22px 3px 9px;font-size:13px;color:var(--txt2);max-width:none}
+.msel::after{content:"▾";position:absolute;right:8px;font-size:10px;color:var(--dim);pointer-events:none}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:2px}
 .tile{background:var(--card);border-radius:14px;padding:14px 15px}
 .t-num{font-size:23px;font-weight:600;font-variant-numeric:tabular-nums}
 .t-unit{font-size:12px;font-weight:400;color:var(--dim);margin-left:3px}
 .t-lbl{font-size:13px;color:var(--txt2);margin-top:1px}
 .msep{font-size:13px;color:var(--dim);margin:22px 4px 8px}
-.list{display:block}
+.list{display:block;margin-top:14px}
 .item{
   background:var(--card);border-radius:14px;padding:13px 16px;margin-bottom:10px;
   display:flex;justify-content:space-between;gap:12px;
@@ -285,7 +288,7 @@ select:focus{outline:none}
       <div class="hname"><span class="hn" id="hName"></span><span class="hm" id="hModel"></span></div>
       <div class="hmeta" id="hSpec"></div>
     </header>
-    <div class="mstat-row"><span id="hMonth"></span><span id="hCount"></span></div>
+    <div class="mstat-row"><span class="msel"><select id="hMonthSel"></select></span><span id="hCount"></span></div>
     <div class="grid">
       <div class="tile"><div class="t-num" id="stKm">0<span class="t-unit">km</span></div><div class="t-lbl">里程</div></div>
       <div class="tile"><div class="t-num" id="stFuel">0<span class="t-unit">元</span></div><div class="t-lbl">油费</div></div>
@@ -914,29 +917,49 @@ select:focus{outline:none}
   /* ---------------- 历史 ---------------- */
   function renderHistory() {
     var v = getVehicle();
-    var list = decorate(getAll());
+    var all = decorate(getAll());
     $('hName').textContent = v.plate || v.model;
     $('hModel').textContent = v.plate ? (v.model + (v.displacement ? '（' + buildSpec(v.displacement) + '）' : '')) : '';
     $('hSpec').textContent = v.driver || '';
     $('hSpec').style.display = v.driver ? '' : 'none';
-    $('hCount').textContent = '共 ' + list.length + ' 天有记录';
-    $('hEmpty').classList.toggle('hidden', list.length > 0);
-    $('hList').style.display = list.length ? '' : 'none';
-    $('hTip').style.display = list.length ? '' : 'none';
+    $('hEmpty').classList.toggle('hidden', all.length > 0);
+    $('hList').style.display = all.length ? '' : 'none';
+    $('hTip').style.display = all.length ? '' : 'none';
 
-    var prefix = list.length ? list[0].date.slice(0, 7) : todayStr().slice(0, 7);
-    var sum = monthSummary(list).find(function (m) { return m.month === prefix }) || { km: 0, amount: 0, toll: 0, l100: null };
-    $('hMonth').textContent = monthTitle(prefix) + '合计';
-    $('stKm').innerHTML = km(sum.km) + '<span class="t-unit">km</span>';
-    $('stFuel').innerHTML = money(sum.amount) + '<span class="t-unit">元</span>';
-    $('stToll').innerHTML = money(sum.toll) + '<span class="t-unit">元</span>';
-    $('stL100').innerHTML = (sum.l100 === null ? '—' : l100(sum.l100)) + '<span class="t-unit">L/100</span>';
+    // 月份下拉：全部 + 有记录的每个月，默认最近一个月
+    var months = [];
+    all.forEach(function (r) {
+      var m = r.date.slice(0, 7);
+      if (months.indexOf(m) < 0) months.push(m);
+    });
+    var sel = $('hMonthSel');
+    var keep = sel.value;
+    var htmlOpt = '<option value="all">全部合计</option>';
+    months.forEach(function (m) { htmlOpt += '<option value="' + m + '">' + esc(monthTitle(m)) + '合计</option>' });
+    sel.innerHTML = htmlOpt;
+    if (keep && (keep === 'all' || months.indexOf(keep) >= 0)) sel.value = keep;
+    else sel.value = months.length ? months[0] : 'all';
+
+    var pick = sel.value;
+    var list = pick === 'all' ? all : all.filter(function (r) { return r.date.slice(0, 7) === pick });
+    $('hCount').textContent = '共 ' + list.length + ' 天';
+
+    var kmSum = 0, liters = 0, amount = 0, toll = 0;
+    list.forEach(function (r) {
+      kmSum += (r.km || 0);
+      liters += r.liters; amount += r.amount; toll += r.toll;
+    });
+    var l100v = (kmSum > 0 && liters > 0) ? 100 * liters / kmSum : null;
+    $('stKm').innerHTML = km(kmSum) + '<span class="t-unit">km</span>';
+    $('stFuel').innerHTML = money(amount) + '<span class="t-unit">元</span>';
+    $('stToll').innerHTML = money(toll) + '<span class="t-unit">元</span>';
+    $('stL100').innerHTML = (l100v === null ? '—' : l100(l100v)) + '<span class="t-unit">L/100</span>';
 
     var prevMonth = '';
     var html = '';
     list.forEach(function (r) {
       var m = r.date.slice(0, 7);
-      if (m !== prevMonth) {
+      if (pick === 'all' && m !== prevMonth) {
         html += '<div class="msep">' + esc(monthTitle(m)) + '</div>';
         prevMonth = m;
       }
@@ -1377,6 +1400,8 @@ select:focus{outline:none}
       showTab('record');
       fillRecord(item.getAttribute('data-date'));
     });
+
+    $('hMonthSel').addEventListener('change', renderHistory);
 
     $('mList').addEventListener('click', function (e) {
       var row = e.target.closest ? e.target.closest('.mrow') : null;
