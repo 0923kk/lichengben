@@ -100,6 +100,12 @@ input[type=date]::-webkit-calendar-picker-indicator{display:none}
 }
 .locbtn:active{background:var(--accent-weak)}
 .locbtn[disabled]{visibility:hidden}
+.rtbtn{
+  flex:0 0 42px;width:42px;height:26px;border-radius:13px;border:none;padding:0;margin:0;
+  background:var(--ctrl);color:var(--dim);font-size:12px;line-height:26px;
+}
+.rtpad{flex:0 0 42px;width:42px}
+.rtbtn.on{background:var(--accent);color:#fff}
 .locuser{flex:0 0 auto;max-width:56%}
 select{
   -webkit-appearance:none;appearance:none;border:none;background:var(--ctrl);
@@ -266,7 +272,7 @@ select:focus{outline:none}
     </div>
 
     <div class="card loccard">
-      <div class="row"><span class="label">出发地</span><span class="locgap"></span><div class="loc"><select id="fromCity"></select><select id="fromArea"></select></div></div>
+      <div class="row"><span class="label">出发地</span><span class="locgap"></span><div class="loc"><select id="fromCity"></select><select id="fromArea"></select></div><span class="rtpad"></span></div>
       <div id="toRows"></div>
     </div>
 
@@ -458,10 +464,10 @@ select:focus{outline:none}
     var legs;
     if (Array.isArray(r.legs) && r.legs.length) {
       legs = r.legs.map(function (l) {
-        return { to: shortLoc(l && l.to), user: String((l && l.user) || r.user || '') };
+        return { to: shortLoc(l && l.to), user: String((l && l.user) || r.user || ''), round: !!(l && l.round) };
       });
     } else {
-      legs = tos.map(function (t) { return { to: shortLoc(t), user: String(r.user || '') } });
+      legs = tos.map(function (t) { return { to: shortLoc(t), user: String(r.user || ''), round: false } });
     }
     legs = legs.filter(function (l) { return !!l.to });
     var users = legs.map(function (l) { return l.user });
@@ -750,9 +756,15 @@ select:focus{outline:none}
     var area = document.createElement('select');
     loc.appendChild(city);
     loc.appendChild(area);
+    var rtBtn = document.createElement('button');
+    rtBtn.type = 'button';
+    rtBtn.className = 'rtbtn';
+    rtBtn.textContent = '往返';
+    rtBtn.setAttribute('aria-label', '这趟是往返');
     toRow.appendChild(toLabel);
     toRow.appendChild(toBtn);
     toRow.appendChild(loc);
+    toRow.appendChild(rtBtn);
 
     var userRow = document.createElement('div');
     userRow.className = 'row';
@@ -761,11 +773,17 @@ select:focus{outline:none}
     var gap = document.createElement('span');
     gap.className = 'locgap';
     var userSel = document.createElement('select');
+    userSel.style.flex = '1';
+    userSel.style.minWidth = '0';
+    userSel.style.maxWidth = 'none';
     userSel.className = 'locuser';
     fillUserSelect(userSel);
     userRow.appendChild(userLabel);
     userRow.appendChild(gap);
     userRow.appendChild(userSel);
+    var pad = document.createElement('span');
+    pad.className = 'rtpad';
+    userRow.appendChild(pad);
 
     var nameRow = document.createElement('div');
     nameRow.className = 'row hidden';
@@ -796,12 +814,19 @@ select:focus{outline:none}
       if (userSel.value === 'other') nameInput.focus();
     });
 
+    rtBtn.classList.toggle('on', !!leg.round);
+    rtBtn.addEventListener('click', function () { rtBtn.classList.toggle('on') });
+
     var L = {
-      toRow: toRow, toLabel: toLabel, toBtn: toBtn, city: city, area: area,
+      toRow: toRow, toLabel: toLabel, toBtn: toBtn, rtBtn: rtBtn, city: city, area: area,
       userRow: userRow, userLabel: userLabel, userSel: userSel, nameRow: nameRow, nameInput: nameInput
     };
     toBtn.addEventListener('click', function () {
-      if (L === legRows[0]) addLeg({ to: '', user: userFromSelect(legRows[0].userSel, legRows[0].nameInput) });
+      if (L === legRows[0]) addLeg({
+        to: '',
+        user: userFromSelect(legRows[0].userSel, legRows[0].nameInput),
+        round: legRows[0].rtBtn.classList.contains('on')
+      });
       else removeLeg(L);
     });
 
@@ -828,12 +853,12 @@ select:focus{outline:none}
     legRows = [];
     var vals = (list || []).slice(0, MAX_LEG);
     if (!vals.length) vals = [{ to: '', user: defaultUser || '' }];
-    vals.forEach(function (v) { addLeg({ to: v.to, user: v.user || defaultUser || '' }) });
+    vals.forEach(function (v) { addLeg({ to: v.to, user: v.user || defaultUser || '', round: !!v.round }) });
   }
 
   function getLegs() {
     return legRows.map(function (L) {
-      return { to: destValue(L), user: userFromSelect(L.userSel, L.nameInput) };
+      return { to: destValue(L), user: userFromSelect(L.userSel, L.nameInput), round: L.rtBtn.classList.contains('on') };
     });
   }
 
@@ -963,13 +988,19 @@ select:focus{outline:none}
         html += '<div class="msep">' + esc(monthTitle(m)) + '</div>';
         prevMonth = m;
       }
-      // 城关区 → 会宁县 → 榆中县；相邻相同的地名只留一个
-      var names = [];
-      [r.from].concat(r.tos).forEach(function (loc) {
-        var n = areaName(loc);
-        if (n && names[names.length - 1] !== n) names.push(n);
+      // 城关区 → 会宁县；往返的显示成 城关区 ⇄ 会宁县
+      var startName = areaName(r.from);
+      var parts = [];
+      if (startName) parts.push(startName);
+      var cur = startName;
+      r.legs.forEach(function (l) {
+        var n = areaName(l.to);
+        if (!n) return;
+        if (n === cur && !l.round) return;
+        parts.push((l.round ? '⇄ ' : '→ ') + n);
+        cur = l.round ? startName : n;
       });
-      var route = names.join(' → ');
+      var route = parts.join(' ');
       var subs = [];
       var users = [];
       r.legs.forEach(function (l) { if (l.user && users.indexOf(l.user) < 0) users.push(l.user) });
