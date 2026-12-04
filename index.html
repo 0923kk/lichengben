@@ -1059,8 +1059,10 @@ select:focus{outline:none}
   /* ---------------- 月度 ---------------- */
   function renderMonthly() {
     var v = getVehicle();
-    $('mName').textContent = v.plate ? v.plate + '\u2003\u2002' + v.model : v.model;
-    $('mSpec').textContent = (v.displacement ? buildSpec(v.displacement) + ' · ' : '') + (v.driver || '');
+    var modelText = v.model + (v.displacement ? '（' + buildSpec(v.displacement) + '）' : '');
+    $('mName').textContent = v.plate ? v.plate + '\u2003\u2002' + modelText : modelText;
+    $('mSpec').textContent = v.driver || '';
+    $('mSpec').style.display = v.driver ? '' : 'none';
     var list = getAll();
     var sums = monthSummary(decorate(list));
     var fuel = 0, charge = 0, toll = 0;
