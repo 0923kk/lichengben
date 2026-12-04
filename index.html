@@ -140,6 +140,13 @@ select:focus{outline:none}
 .pwa-tip{display:flex;align-items:center;gap:10px;background:var(--accent-weak);color:var(--txt2);font-size:13px;line-height:1.5;border-radius:12px;padding:10px 14px;margin:0 0 12px}
 .pwa-tip b{color:var(--txt);font-weight:600}
 .pwa-tip button{margin-left:auto;border:none;background:none;color:var(--dim);font-size:13px;flex:0 0 auto}
+/* 备份提醒 */
+.bk-tip{display:flex;align-items:center;gap:10px;background:rgba(255,149,0,.12);border-radius:12px;padding:11px 13px;margin:0 0 12px}
+.bk-txt{flex:1;min-width:0;font-size:12.5px;line-height:1.5;color:var(--txt2)}
+.bk-txt b{display:block;color:var(--txt);font-weight:600;font-size:13px;margin-bottom:1px}
+.bk-btn{flex:0 0 auto;border:none;background:#ff9500;color:#fff;font-size:12.5px;font-weight:600;padding:7px 13px;border-radius:9px;letter-spacing:.2px}
+.bk-btn:active{opacity:.7}
+.bk-x{flex:0 0 auto;border:none;background:none;color:var(--dim);font-size:12.5px;padding:4px 0 4px 2px}
 
 /* 历史 */
 .sec-head{display:flex;align-items:flex-end;justify-content:space-between;padding:0 2px 4px}
@@ -241,7 +248,9 @@ select:focus{outline:none}
   height:calc(58px + env(safe-area-inset-bottom));
   padding-bottom:env(safe-area-inset-bottom);
 }
-.tab{flex:1;border:none;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--dim);font-size:11px}
+.tab{flex:1;border:none;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--dim);font-size:11px;position:relative}
+.tab .dot{position:absolute;top:5px;left:calc(50% + 8px);width:7px;height:7px;border-radius:50%;background:#ff9500;display:none}
+.tab .dot.on{display:block}
 .tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6}
 .tab.on{color:var(--accent);font-weight:600}
 .tab.on svg{stroke-width:2}
@@ -326,6 +335,11 @@ select:focus{outline:none}
       <div class="hname"><span class="hn" id="hName"></span><span class="hm" id="hModel"></span></div>
       <div class="hmeta" id="hSpec"></div>
     </header>
+    <div class="bk-tip hidden" id="bkTip">
+      <div class="bk-txt"><b id="bkTitle">该导出备份了</b><span id="bkMsg"></span></div>
+      <button class="bk-btn" id="bkNow">导出</button>
+      <button class="bk-x" id="bkLater">稍后</button>
+    </div>
     <div class="mstat-row"><span class="msel"><select id="hMonthSel"></select></span><span id="hCount"></span></div>
     <div class="grid">
       <div class="tile"><div class="t-num" id="stKm">0<span class="t-unit">km</span></div><div class="t-lbl">里程</div></div>
@@ -400,6 +414,7 @@ select:focus{outline:none}
   <button class="tab" data-tab="history">
     <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
     <span>历史</span>
+    <span class="dot" id="tabDot"></span>
   </button>
   <button class="tab" data-tab="monthly">
     <svg viewBox="0 0 24 24"><path d="M5 19V9M12 19V5M19 19v-7"/></svg>
@@ -956,6 +971,7 @@ select:focus{outline:none}
       note: $('rNote').value.trim()
     });
     fillRecord(date);
+    renderBackupTip(getAll());
     toast('已保存');
   }
 
@@ -978,6 +994,7 @@ select:focus{outline:none}
     $('hEmpty').classList.toggle('hidden', all.length > 0);
     $('hList').style.display = all.length ? '' : 'none';
     $('hTip').style.display = all.length ? '' : 'none';
+    renderBackupTip(all);
 
     // 月份下拉：全部 + 有记录的每个月，默认最近一个月
     var months = [];
@@ -1284,6 +1301,70 @@ select:focus{outline:none}
   }
 
   /* ---------------- 备份 ---------------- */
+  var K_BAK = 'lichengben.backup.v1';
+  var K_BAK_HIDE = 'lichengben.backup.hide';
+  var BAK_DAYS = 30, BAK_COUNT = 30;
+
+  function getBak() {
+    var o;
+    try { o = JSON.parse(localStorage.getItem(K_BAK) || '{}') } catch (e) { o = {} }
+    return (o && typeof o === 'object') ? o : {};
+  }
+  function setBak(o) {
+    try { localStorage.setItem(K_BAK, JSON.stringify(o)) } catch (e) {}
+  }
+
+  // 算出该不该提醒：返回 null 表示不用提
+  function backupWarn(all) {
+    if (!all.length) return null;
+    var hide = localStorage.getItem(K_BAK_HIDE) || '';
+    if (hide >= todayStr()) return null;
+    var bak = getBak();
+    var days, fresh;
+    if (bak.at) {
+      days = Math.max(0, Math.floor((Date.now() - bak.at) / 86400000));
+      fresh = all.length - (bak.count || 0);
+    } else {
+      // 从没备份过：以最早一条记录的日期起算
+      var first = all[all.length - 1].date;
+      days = Math.max(0, Math.floor((Date.now() - new Date(first + 'T00:00:00').getTime()) / 86400000));
+      fresh = all.length;
+    }
+    if (days < BAK_DAYS && fresh < BAK_COUNT) return null;
+    return { days: days, fresh: fresh, never: !bak.at };
+  }
+
+  function renderBackupTip(all) {
+    var w = backupWarn(all);
+    var box = $('bkTip');
+    var dot = $('tabDot');
+    if (!w) {
+      box.classList.add('hidden');
+      if (dot) dot.classList.remove('on');
+      return;
+    }
+    var bits = [];
+    if (w.never) bits.push('已积累 ' + all.length + ' 条记录');
+    else {
+      if (w.days >= BAK_DAYS) bits.push('距上次备份 ' + w.days + ' 天');
+      if (w.fresh >= BAK_COUNT) bits.push('新增 ' + w.fresh + ' 条');
+    }
+    bits.push('建议存到「文件」App');
+    $('bkTitle').textContent = w.never ? '还没备份过' : '该导出备份了';
+    $('bkMsg').textContent = bits.join('，') + '。';
+    box.classList.remove('hidden');
+    if (dot) dot.classList.add('on');
+  }
+
+  function snoozeBackup() {
+    var d = new Date();
+    d.setDate(d.getDate() + 7);
+    try { localStorage.setItem(K_BAK_HIDE, fmtDate(d)) } catch (e) {}
+    $('bkTip').classList.add('hidden');
+    var dot = $('tabDot');
+    if (dot) dot.classList.remove('on');
+  }
+
   function backupPayload() {
     return {
       app: 'lichengben',
@@ -1312,6 +1393,8 @@ select:focus{outline:none}
     a.click();
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href) }, 3000);
+    setBak({ at: Date.now(), count: payload.records.length });
+    renderBackupTip(getAll());
     toast('已导出 ' + payload.records.length + ' 条记录');
   }
 
@@ -1423,6 +1506,8 @@ select:focus{outline:none}
     $('btnVeh').addEventListener('click', openVehicle);
     $('btnExport').addEventListener('click', doExport);
     $('btnImport').addEventListener('click', openImport);
+    $('bkNow').addEventListener('click', doExport);
+    $('bkLater').addEventListener('click', snoozeBackup);
     $('btnPoster').addEventListener('click', savePoster);
     $('btnBack').addEventListener('click', function () { showTab('monthly') });
 
@@ -1500,6 +1585,7 @@ select:focus{outline:none}
     renderHead();
     fillRecord(todayStr());
     renderMonthly();
+    renderBackupTip(getAll());
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(function () {});
     }
