@@ -276,6 +276,39 @@ select:focus{outline:none}
 /* toast */
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(0,0,0,.78);color:#fff;font-size:14px;padding:9px 16px;border-radius:999px;z-index:60;opacity:0;transition:.2s;pointer-events:none}
 .toast.show{opacity:1}
+
+/* ===== 用车记录单（A4 打印） ===== */
+#printArea{display:none}
+.pp{
+  width:210mm;min-height:297mm;padding:20mm 20mm 0;background:#fff;color:#000;
+  font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;
+  font-size:14pt;line-height:1.4;box-sizing:border-box;
+}
+.pp-attach{font-size:11pt;margin:0 0 4mm 2mm}
+.pp-title{font-size:20pt;font-weight:700;text-align:center;letter-spacing:.5px;margin:0}
+.pp-sub{font-size:13pt;text-align:center;margin:2mm 0 7mm}
+.pp-table{width:100%;border-collapse:collapse;table-layout:fixed}
+.pp-table td{border:.6pt solid #000;padding:0 2.5mm;vertical-align:middle;word-break:break-all}
+.pp-lb{text-align:center;letter-spacing:1px}
+.pp-lb.wide{letter-spacing:6px;padding-left:6px}
+.pp-v{font-size:14pt}
+.pp-pair{display:flex;align-items:baseline}
+.pp-pair .seg1{flex:0 0 40%;display:flex;gap:1.5mm}
+.pp-pair .seg2{flex:1;display:flex;gap:1.5mm;min-width:0}
+.pp-pre{flex:0 0 auto}
+.pp-fill{flex:1;min-width:0}
+.pp-split{display:flex;align-items:center;padding:0}
+.pp-split .s-val{flex:0 0 35%;padding:0 2.5mm}
+.pp-split .s-lb{flex:0 0 30%;text-align:center;border-left:.6pt solid #000;border-right:.6pt solid #000;align-self:stretch;display:flex;align-items:center;justify-content:center;letter-spacing:.5px}
+.pp-split .s-val2{flex:1;padding:0 2.5mm}
+@media print{
+  @page{size:A4 portrait;margin:0}
+  html,body{background:#fff !important;padding:0 !important;margin:0 !important}
+  body>*{display:none !important}
+  body>#printArea{display:block !important}
+  .pp{page-break-after:always;break-after:page;min-height:auto;height:297mm;overflow:hidden}
+  .pp:last-child{page-break-after:auto;break-after:auto}
+}
 </style>
 </head>
 <body>
@@ -354,6 +387,9 @@ select:focus{outline:none}
       <button class="btn ghost" id="btnExport">导出备份</button>
       <button class="btn ghost" id="btnImport">从备份恢复</button>
     </div>
+    <div class="actions">
+      <button class="btn" id="btnPaper">导出用车记录单</button>
+    </div>
     <div class="foot">建议每季度导出一次备份，存到备忘录或文件 App 里。</div>
   </div>
 </section>
@@ -423,6 +459,9 @@ select:focus{outline:none}
 </nav>
 
 <div class="toast" id="toast"></div>
+
+<!-- 用车记录单打印区（仅打印时可见） -->
+<div id="printArea"></div>
 
 <script>
 (function () {
@@ -572,7 +611,8 @@ select:focus{outline:none}
         date: cur.date, reading: cur.reading, note: cur.note, from: cur.from, legs: cur.legs, tos: cur.tos,
         user: cur.user, liters: cur.liters, amount: cur.amount, kwh: cur.kwh,
         chargeCost: cur.chargeCost, toll: cur.toll,
-        km: kmv, lt100: lt100, kw100: kw100
+        km: kmv, lt100: lt100, kw100: kw100,
+        prevReading: i > 0 ? asc[i - 1].reading : null
       });
     }
     return out.reverse();
@@ -1433,6 +1473,112 @@ select:focus{outline:none}
     });
   }
 
+  /* ---------------- 用车记录单（附表5） ---------------- */
+  // 地名口径：只写末级县/区；兰州市的市辖区统一写「兰州」，下辖县保留县名
+  function paperLoc(t) {
+    var p = String(t || '').split('·');
+    if (p.length >= 3) p = p.slice(-2);
+    var city = p.length >= 2 ? p[0] : '';
+    var area = p[p.length - 1] || '';
+    if (city === '兰州市' && /区$/.test(area)) return '兰州';
+    return area;
+  }
+
+  // 到达地：多个用「、」隔开，往返的在后面加（往返）
+  function paperDests(legs) {
+    var out = [];
+    (legs || []).forEach(function (l) {
+      var n = paperLoc(l.to);
+      if (!n) return;
+      out.push(n + (l.round ? '（往返）' : ''));
+    });
+    return out.join('、');
+  }
+
+  function paperUsers(legs) {
+    var us = [];
+    (legs || []).forEach(function (l) { if (l.user && us.indexOf(l.user) < 0) us.push(l.user) });
+    return us.join('、');
+  }
+
+  function paperPage(r, v) {
+    var start = r.prevReading === null || r.prevReading === undefined ? '' : String(r.prevReading);
+    var money0 = function (n) { return n > 0 ? money(n) : '0' };
+    function row(label, val, h, wide) {
+      return '<tr style="height:' + h + 'mm"><td class="pp-lb' + (wide ? ' wide' : '') + '">' + label + '</td>' +
+        '<td class="pp-v">' + esc(val) + '</td></tr>';
+    }
+    function pairRow(label, p1, v1, p2, v2, h) {
+      return '<tr style="height:' + h + 'mm"><td class="pp-lb">' + label + '</td><td>' +
+        '<div class="pp-pair"><span class="seg1"><span class="pp-pre">' + p1 + '</span><span class="pp-fill">' + esc(v1) + '</span></span>' +
+        '<span class="seg2"><span class="pp-pre">' + p2 + '</span><span class="pp-fill">' + esc(v2) + '</span></span></div></td></tr>';
+    }
+    function splitRow(label, v1, lb2, v2, h) {
+      return '<tr style="height:' + h + 'mm"><td class="pp-lb">' + label + '</td>' +
+        '<td style="padding:0"><div class="pp-split" style="height:' + h + 'mm">' +
+        '<span class="s-val">' + esc(v1) + '</span><span class="s-lb">' + lb2 + '</span><span class="s-val2">' + esc(v2) + '</span>' +
+        '</div></td></tr>';
+    }
+    return '<div class="pp">' +
+      '<div class="pp-attach">附表 5:</div>' +
+      '<div class="pp-title">甘肃东方机电工程有限公司用车记录</div>' +
+      '<div class="pp-sub">（驾驶员使用）</div>' +
+      '<table class="pp-table"><colgroup><col style="width:25%"><col></colgroup><tbody>' +
+      row('用车人', paperUsers(r.legs), 14) +
+      row('车牌号', v.plate || '', 14) +
+      row('用车日期/时间', r.date, 14) +
+      row('用车事由', r.note || '', 28) +
+      pairRow('出车地点', '由', paperLoc(r.from), '至', paperDests(r.legs), 18) +
+      row('加油金额', money0(r.amount), 14) +
+      pairRow('公里表数', '起始：', start, '结束：', String(r.reading), 15) +
+      splitRow('还车时间', r.date, '驾驶人签名', '', 16) +
+      splitRow('过路费', money0(r.toll), '有无故障产生', '无', 16) +
+      row('备　注', '', 25, true) +
+      '</tbody></table></div>';
+  }
+
+  function buildPaper(list) {
+    var v = getVehicle();
+    var asc = list.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0 });
+    var html = '';
+    asc.forEach(function (r) { html += paperPage(r, v) });
+    $('printArea').innerHTML = html;
+    return asc.length;
+  }
+
+  function openPaper() {
+    var all = decorate(getAll());
+    if (!all.length) { toast('还没有记录'); return }
+    var months = [];
+    all.forEach(function (r) {
+      var m = r.date.slice(0, 7);
+      if (months.indexOf(m) < 0) months.push(m);
+    });
+    var opts = '';
+    months.forEach(function (m) {
+      var n = all.filter(function (r) { return r.date.slice(0, 7) === m }).length;
+      opts += '<option value="' + m + '">' + esc(monthTitle(m)) + '（' + n + ' 张）</option>';
+    });
+    var wrap = document.createElement('div');
+    wrap.className = 'mask';
+    wrap.innerHTML = '<div class="sheet"><h3>导出用车记录单</h3>' +
+      '<div class="imp-tip">一条记录出一张附表 5，按日期从早到晚排。驾驶人签名留空，打印后手签。</div>' +
+      '<div class="row"><span class="label">范围</span><select id="ppMonth" style="flex:1;text-align:right;border:none;background:none;font-size:16px">' + opts + '</select></div>' +
+      '<div class="imp-tip">点「打印」后：Safari 分享 → 打印 → 在预览图上双指放大 → 再点分享 → 存储到「文件」，就得到 PDF。</div>' +
+      '<div class="sheet-btns"><button class="btn ghost" id="ppCancel">取消</button><button class="btn" id="ppOk">打印</button></div></div>';
+    document.body.appendChild(wrap);
+    function close() { wrap.remove() }
+    wrap.querySelector('#ppCancel').addEventListener('click', close);
+    wrap.querySelector('#ppOk').addEventListener('click', function () {
+      var m = wrap.querySelector('#ppMonth').value;
+      var list = all.filter(function (r) { return r.date.slice(0, 7) === m });
+      var n = buildPaper(list);
+      close();
+      toast('已生成 ' + n + ' 张记录单');
+      setTimeout(function () { window.print() }, 260);
+    });
+  }
+
   /* ---------------- 车辆信息 ---------------- */
   function openVehicle() {
     var v = getVehicle();
@@ -1508,6 +1654,7 @@ select:focus{outline:none}
     $('btnImport').addEventListener('click', openImport);
     $('bkNow').addEventListener('click', doExport);
     $('bkLater').addEventListener('click', snoozeBackup);
+    $('btnPaper').addEventListener('click', openPaper);
     $('btnPoster').addEventListener('click', savePoster);
     $('btnBack').addEventListener('click', function () { showTab('monthly') });
 
