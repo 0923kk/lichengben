@@ -116,6 +116,11 @@ input[type=date]::-webkit-calendar-picker-indicator{display:none}
 .rtpad{flex:0 0 42px;width:42px}
 .rtbtn.on{background:var(--accent);color:#fff}
 .locuser{flex:0 0 auto;max-width:56%}
+.seg{display:flex;gap:2px;padding:2px;border-radius:9px;background:var(--ctrl);margin-left:auto}
+.seg button{border:none;background:none;padding:4px 12px;border-radius:7px;font-size:13px;color:var(--txt2);font-weight:500;line-height:18px}
+.seg button.on{background:var(--card);color:var(--txt);font-weight:600}
+.loctext{flex:1;min-width:0;border:none;background:var(--ctrl);border-radius:10px;padding:7px 10px;font-size:14px}
+.loctext:focus{outline:none;background:var(--accent-weak)}
 select{
   -webkit-appearance:none;appearance:none;border:none;background:var(--ctrl);
   border-radius:10px;padding:7px 10px;font-size:14px;max-width:52%;
@@ -326,7 +331,8 @@ select:focus{outline:none}
     </div>
 
     <div class="card loccard">
-      <div class="row"><span class="label">出发地</span><span class="locgap"></span><div class="loc"><select id="fromCity"></select><select id="fromArea"></select></div><span class="rtpad"></span></div>
+      <div class="row"><span class="label">用车范围</span><div class="seg" id="scopeSeg"><button type="button" data-v="out" class="on">市外用车</button><button type="button" data-v="in">市内用车</button></div></div>
+      <div class="row"><span class="label">出发地</span><span class="locgap"></span><div class="loc"><select id="fromCity"></select><select id="fromArea"></select><input id="fromText" class="loctext hidden" placeholder="如 公司" maxlength="20" autocomplete="off"></div><span class="rtpad"></span></div>
       <div id="toRows"></div>
     </div>
 
@@ -534,6 +540,7 @@ select:focus{outline:none}
     var users = legs.map(function (l) { return l.user });
     return {
       date: String(r.date).slice(0, 10),
+      scope: r.scope === 'in' ? 'in' : 'out',
       reading: toNum(r.reading),
       note: r.note || '',
       from: shortLoc(r.from),
@@ -709,7 +716,28 @@ select:focus{outline:none}
   var curDate = todayStr();
   var legRows = [];
   var MAX_LEG = 4;
+  var curScope = 'out';   // out=市外用车（市·区县下拉） in=市内用车（手填地点）
   var measureCtx = document.createElement('canvas').getContext('2d');
+
+  // 市内外切换：下拉与手填互斥
+  function applyScope() {
+    var inCity = curScope === 'in';
+    $('fromCity').classList.toggle('hidden', inCity);
+    $('fromArea').classList.toggle('hidden', inCity);
+    $('fromText').classList.toggle('hidden', !inCity);
+    legRows.forEach(function (L) {
+      L.city.classList.toggle('hidden', inCity);
+      L.area.classList.toggle('hidden', inCity);
+      L.toText.classList.toggle('hidden', !inCity);
+    });
+    Array.prototype.forEach.call($('scopeSeg').querySelectorAll('button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-v') === curScope);
+    });
+  }
+  function setScope(v) {
+    curScope = v === 'in' ? 'in' : 'out';
+    applyScope();
+  }
 
   function fitReading() {
     var el = $('rReading');
@@ -818,6 +846,13 @@ select:focus{outline:none}
     var area = document.createElement('select');
     loc.appendChild(city);
     loc.appendChild(area);
+    var toText = document.createElement('input');
+    toText.className = 'loctext' + (curScope === 'in' ? '' : ' hidden');
+    toText.placeholder = '如 水利设计院';
+    toText.maxLength = 20;
+    toText.autocomplete = 'off';
+    if (curScope === 'in') toText.value = String(leg.to || '');
+    loc.appendChild(toText);
     var rtBtn = document.createElement('button');
     rtBtn.type = 'button';
     rtBtn.className = 'rtbtn';
@@ -869,6 +904,7 @@ select:focus{outline:none}
     var idx = locSplit(leg.to) || locSplit('兰州市\u00b7城关区');
     city.value = String(idx[0]);
     fillAreas(city, area, idx[1]);
+    if (curScope === 'in') { city.classList.add('hidden'); area.classList.add('hidden') }
     setUserInSelect(userSel, nameInput, leg.user);
     nameRow.classList.toggle('hidden', userSel.value !== 'other');
     userSel.addEventListener('change', function () {
@@ -880,7 +916,7 @@ select:focus{outline:none}
     rtBtn.addEventListener('click', function () { rtBtn.classList.toggle('on') });
 
     var L = {
-      toRow: toRow, toLabel: toLabel, toBtn: toBtn, rtBtn: rtBtn, city: city, area: area,
+      toRow: toRow, toLabel: toLabel, toBtn: toBtn, rtBtn: rtBtn, city: city, area: area, toText: toText,
       userRow: userRow, userLabel: userLabel, userSel: userSel, nameRow: nameRow, nameInput: nameInput
     };
     toBtn.addEventListener('click', function () {
@@ -920,7 +956,8 @@ select:focus{outline:none}
 
   function getLegs() {
     return legRows.map(function (L) {
-      return { to: destValue(L), user: userFromSelect(L.userSel, L.nameInput), round: L.rtBtn.classList.contains('on') };
+      var to = curScope === 'in' ? L.toText.value.trim() : destValue(L);
+      return { to: to, user: userFromSelect(L.userSel, L.nameInput), round: L.rtBtn.classList.contains('on') };
     });
   }
 
@@ -941,7 +978,16 @@ select:focus{outline:none}
     $('fuelBody').classList.toggle('hidden', !$('fuelOn').checked);
     $('chargeBody').classList.toggle('hidden', !$('chargeOn').checked);
 
-    setLoc('from', rec ? rec.from : '');
+    // 有记录按记录的范围；没有记录（换日期、新填）保留当前选择，别把用户选的市内冲掉
+    var sc = rec ? (rec.scope === 'in' ? 'in' : 'out') : curScope;
+    setScope(sc);
+    if (sc === 'in') {
+      if (rec) $('fromText').value = rec.from || '';
+      setLoc('from', '兰州市\u00b7城关区');
+    } else {
+      $('fromText').value = '';
+      setLoc('from', rec ? rec.from : '');
+    }
     setLegs(rec ? rec.legs : [], last ? last.user : '');
     $('rToll').value = rec && rec.toll ? String(rec.toll) : '';
     $('rNote').value = rec ? rec.note || '' : '';
@@ -970,17 +1016,20 @@ select:focus{outline:none}
     if (chargeOn && kwh <= 0) { toast('填一下充电度数'); return }
 
     var legs = getLegs();
+    if (curScope === 'in' && !$('fromText').value.trim()) { toast('填一下出发地'); $('fromText').focus(); return }
+    if (legs.some(function (l) { return !l.to })) { toast('填一下到达地'); return }
     var missing = legs.some(function (l) { return !l.user });
     if (missing) { toast('填一下用车人姓名'); return }
 
     upsert({
       date: date,
+      scope: curScope,
       reading: reading,
       liters: liters,
       amount: fuelOn ? toNum($('rAmount').value) : 0,
       kwh: kwh,
       chargeCost: chargeOn ? toNum($('rChargeCost').value) : 0,
-      from: getLoc('from'),
+      from: curScope === 'in' ? $('fromText').value.trim() : getLoc('from'),
       legs: legs,
       tos: legs.map(function (l) { return l.to }),
       users: legs.map(function (l) { return l.user }),
@@ -1394,7 +1443,7 @@ select:focus{outline:none}
       vehicle: getVehicle(),
       records: getAll().map(function (r) {
         return {
-          date: r.date, reading: r.reading, note: r.note, from: r.from,
+          date: r.date, scope: r.scope, reading: r.reading, note: r.note, from: r.from,
           to: r.tos[0] || '', tos: r.tos, legs: r.legs, users: r.users,
           user: r.user, liters: r.liters, amount: r.amount, kwh: r.kwh,
           chargeCost: r.chargeCost, toll: r.toll
@@ -1457,7 +1506,11 @@ select:focus{outline:none}
   /* ---------------- 用车记录单（附表5） ---------------- */
   // 地名口径：只写末级县/区；兰州市的市辖区统一写「兰州市」，下辖县保留县名
   function paperLoc(t) {
-    var p = String(t || '').split('·');
+    var s = String(t || '').trim();
+    if (!s) return '';
+    // 市内用车是手填地点（公司、水利设计院…），没有「市·区县」结构，原样写
+    if (s.indexOf('·') < 0) return s;
+    var p = s.split('·');
     if (p.length >= 3) p = p.slice(-2);
     var city = p.length >= 2 ? p[0] : '';
     var area = p[p.length - 1] || '';
@@ -1939,6 +1992,14 @@ select:focus{outline:none}
   /* ---------------- 事件绑定 ---------------- */
   function bind() {
     setupLoc('fromCity', 'fromArea');
+
+    Array.prototype.forEach.call($('scopeSeg').querySelectorAll('button'), function (b) {
+      b.addEventListener('click', function () {
+        if (curScope === b.getAttribute('data-v')) return;
+        setScope(b.getAttribute('data-v'));
+        if (curScope === 'in') $('fromText').focus();
+      });
+    });
 
     document.querySelectorAll('.tab').forEach(function (b) {
       b.addEventListener('click', function () { showTab(b.dataset.tab) });
