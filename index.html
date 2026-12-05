@@ -1540,7 +1540,7 @@ select:focus{outline:none}
     ppFont(ctx, 13, false);
     ctx.fillText('（驾驶员使用）', W / 2, ppm(44.5));
 
-    var money0 = function (n) { return n > 0 ? money(n) : '0' };
+    var money0 = function (n) { return (n > 0 ? money(n) : '0') + '元' };
     var start = (r.prevReading === null || r.prevReading === undefined) ? '' : String(r.prevReading);
     var vals = [
       paperUsers(r.legs), v.plate || '', r.date, r.note || '', '',
