@@ -1455,13 +1455,13 @@ select:focus{outline:none}
   }
 
   /* ---------------- 用车记录单（附表5） ---------------- */
-  // 地名口径：只写末级县/区；兰州市的市辖区统一写「兰州」，下辖县保留县名
+  // 地名口径：只写末级县/区；兰州市的市辖区统一写「兰州市」，下辖县保留县名
   function paperLoc(t) {
     var p = String(t || '').split('·');
     if (p.length >= 3) p = p.slice(-2);
     var city = p.length >= 2 ? p[0] : '';
     var area = p[p.length - 1] || '';
-    if (city === '兰州市' && /区$/.test(area)) return '兰州';
+    if (city === '兰州市' && /区$/.test(area)) return '兰州市';
     return area;
   }
 
