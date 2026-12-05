@@ -1314,7 +1314,7 @@ select:focus{outline:none}
       var name = '里程本-' + curMonth + '.png';
       var file = new File([blob], name, { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        navigator.share({ files: [file], title: '里程本 ' + curMonth }).catch(function () { showImage(blob) });
+        navigator.share({ files: [file] }).catch(function () { showImage(blob) });
       } else {
         showImage(blob);
       }
@@ -1752,7 +1752,7 @@ select:focus{outline:none}
     var file = new File([blob], name, { type: 'application/pdf' });
     function done() { if (onSaved) onSaved() }
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      navigator.share({ files: [file], title: name }).then(done).catch(function (err) {
+      navigator.share({ files: [file] }).then(done).catch(function (err) {
         // 用户在保存面板点了取消：不算已导出
         if (err && err.name === 'AbortError') return;
         downloadPdf(blob, name);
